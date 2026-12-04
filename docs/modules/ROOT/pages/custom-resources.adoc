@@ -249,27 +249,32 @@ The callbacks run for the standard operation, including when an override calls
 
 [source,java]
 ----
-@PrePersist
-@PreUpdate
-void validate(Developer developer) {
-    if (developer.name == null || developer.name.isBlank()) {
-        throw new BadRequestException("name is required");
+@ApplicationScoped
+@QRs("/api/developers")
+@Tag(name = "Developers")
+public class DeveloperResource implements QueryableResource<Developer, String> {
+    @PrePersist
+    @PreUpdate
+    void validate(Developer developer) {
+        if (developer.name == null || developer.name.isBlank()) {
+            throw new BadRequestException("name is required");
+        }
     }
-}
 
-@PreDelete
-void beforeDelete(String id) {
-    // Perform application-specific checks for this ID.
-}
+    @PreDelete
+    void beforeDelete(String id) {
+        // Perform application-specific checks for this ID.
+    }
 
-@PostList
-void afterList(List<Developer> developers) {
-    // Observe the results.
-}
+    @PostList
+    void afterList(List<Developer> developers) {
+        // Observe the results.
+    }
 
-@Override
-public void onBefore(QueryableEvent<Developer> event) {
-    // Inspect event.operation(), event.entity(), event.id(), etc.
+    @Override
+    public void onBefore(QueryableEvent<Developer> event) {
+        // Inspect event.operation(), event.entity(), event.id(), etc.
+    }
 }
 ----
 
@@ -278,6 +283,14 @@ accept no argument, or one available value: entity, ID, `List<Developer>` for
 `@PostList`, or `QueryableEvent<Developer>`. Event values depend on the
 operation and phase: for example, `@PreFetch` has an ID, not a loaded entity.
 `@PostFetch` runs only when an entity was found.
+
+The class must implement `QueryableResource<Developer, String>` and carry
+`@QRs` with its base path. `@ApplicationScoped` is optional. `@Tag` is also
+optional: the extension adds the OpenAPI tag to generated CRUD and custom
+routes, using the resource's `@Tag` name first, then the entity's `@Tag` name,
+and otherwise the entity's simple class name. Omitting `@Tag` does not add an
+annotation to the resource class; it still groups the generated routes in
+OpenAPI.
 
 Before-callbacks can reject or mutate an operation. For list, `@PreList` is
 dispatched after the collection and count queries execute; it cannot change

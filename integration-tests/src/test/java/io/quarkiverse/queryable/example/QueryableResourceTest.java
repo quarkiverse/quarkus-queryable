@@ -9,6 +9,10 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -406,6 +410,46 @@ class QueryableResourceTest {
         authenticated().get("/api/v1/customers").then().statusCode(200)
                 .body("$", hasSize(2))
                 .header("listSize", "2");
+    }
+
+    @Test
+    void isolatesHibernateFiltersAcrossConcurrentRequests() throws Exception {
+        CountDownLatch start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(3)) {
+            var italian = executor.submit(() -> {
+                start.await();
+                for (int i = 0; i < 10; i++) {
+                    authenticated().queryParam("obj.coordinator_id", "1")
+                            .queryParam("obj.coordinator_country", "IT")
+                            .get("/api/v1/customers").then().statusCode(200)
+                            .body("$", hasSize(1)).body("[0].externalCode", equalTo("IT-001"))
+                            .header("listSize", "1");
+                }
+                return null;
+            });
+            var french = executor.submit(() -> {
+                start.await();
+                for (int i = 0; i < 10; i++) {
+                    authenticated().queryParam("obj.coordinator_id", "1")
+                            .queryParam("obj.coordinator_country", "FR")
+                            .get("/api/v1/customers").then().statusCode(200)
+                            .body("$", hasSize(0)).header("listSize", "0");
+                }
+                return null;
+            });
+            var unfiltered = executor.submit(() -> {
+                start.await();
+                for (int i = 0; i < 10; i++) {
+                    authenticated().get("/api/v1/customers").then().statusCode(200)
+                            .body("$", hasSize(2)).header("listSize", "2");
+                }
+                return null;
+            });
+            start.countDown();
+            italian.get(30, TimeUnit.SECONDS);
+            french.get(30, TimeUnit.SECONDS);
+            unfiltered.get(30, TimeUnit.SECONDS);
+        }
     }
 
     @Test
