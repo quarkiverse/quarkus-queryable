@@ -8,8 +8,8 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.core.Response;
 
-import io.quarkiverse.queryable.example.model.QueryableRecord;
 import io.quarkiverse.queryable.example.model.ManualQueryableRecord;
+import io.quarkiverse.queryable.example.model.QueryableRecord;
 import io.quarkiverse.queryable.runtime.QRs;
 import io.quarkiverse.queryable.runtime.QueryableContext;
 import io.quarkiverse.queryable.runtime.QueryableResource;

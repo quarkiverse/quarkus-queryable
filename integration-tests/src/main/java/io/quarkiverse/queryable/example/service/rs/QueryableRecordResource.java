@@ -11,14 +11,14 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
-import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.jboss.resteasy.reactive.RestForm;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
 
 import io.quarkiverse.queryable.example.model.QueryableRecord;
-import io.quarkiverse.queryable.runtime.QRs;
 import io.quarkiverse.queryable.runtime.PrePersist;
+import io.quarkiverse.queryable.runtime.QRs;
 import io.quarkiverse.queryable.runtime.QueryableContext;
 import io.quarkiverse.queryable.runtime.QueryableResource;
 
