@@ -7,11 +7,16 @@ import jakarta.inject.Inject;
 
 import io.quarkus.panache.common.Page;
 import io.quarkus.panache.common.Sort;
+import io.vertx.core.http.HttpMethod;
+import io.vertx.ext.web.RoutingContext;
 
 public abstract class QueryablePanacheAdapter<T> {
 
     @Inject
     QueryableEngine engine;
+
+    @Inject
+    RoutingContext request;
 
     private final Class<T> entityType;
 
@@ -36,7 +41,10 @@ public abstract class QueryablePanacheAdapter<T> {
     }
 
     public T get(Object id) {
-        return engine.getEntity(entityType, id);
+        HttpMethod method = request.request().method();
+        return method == HttpMethod.GET || method == HttpMethod.HEAD
+                ? engine.fetchEntity(entityType, id)
+                : engine.getEntity(entityType, id);
     }
 
     public T add(Object entity) {

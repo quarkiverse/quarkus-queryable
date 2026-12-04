@@ -9,12 +9,12 @@ counting, OpenAPI and transactions remain owned by the official
 
 == Installation
 
-[source,xml,subs=attributes+]
+[source,xml]
 ----
 <dependency>
     <groupId>io.quarkiverse.queryable</groupId>
     <artifactId>quarkus-queryable</artifactId>
-    <version>{project-version}</version>
+    <version>4.0.5</version>
 </dependency>
 ----
 
@@ -69,9 +69,11 @@ REST Data Panache owns these operations:
 * `DELETE /api/developers/{id}`
 * `GET /api/developers/count`
 
-Queryable replaces only the collection `GET` so it can support the established
-Queryable parameter language.
+By default Queryable replaces the collection `GET` to support the established
+query language. A `@QRs`-annotated `QueryableResource<Entity, ID>` can also
+override individual CRUD operations and add custom routes.
 
 See xref:filters.adoc[Query filters], xref:custom-filters.adoc[Custom Criteria
 filters], xref:hibernate-filters.adoc[Hibernate filters and SQL subqueries],
-xref:lifecycle.adoc[REST lifecycle] and xref:security.adoc[Security].
+xref:lifecycle.adoc[REST lifecycle], xref:custom-resources.adoc[Custom REST
+resources] and xref:security.adoc[Security].

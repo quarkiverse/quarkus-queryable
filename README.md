@@ -63,10 +63,31 @@ DELETE /api/developers/{id}
 GET    /api/developers/count
 ```
 
-## Installation
+### QueryableResource
 
-> These Quarkiverse coordinates are not published yet. The version below is the
-> current development version; compatibility with Quarkus 4 is not yet verified.
+Instead of annotating the entity, use `@QRs` on a class that directly implements
+`QueryableResource<Developer, String>`. Override only the operations you need:
+
+```java
+@ApplicationScoped
+@QRs("/api/developers")
+public class DeveloperResource implements QueryableResource<Developer, String> {
+    @Override
+    public Response delete(String id, QueryableContext<Developer, String> context) {
+        return context.proceed();
+    }
+}
+```
+
+`create`, `update`, `delete`, `get` and `list` return `Response`. The context
+exposes request metadata and a one-shot `proceed()` for default behavior and
+lifecycle callbacks. Directly annotated JAX-RS methods take precedence and may
+also add subroutes. The resource itself can declare listener callbacks.
+See the [QueryableResource chapter](docs/modules/ROOT/pages/custom-resources.adoc)
+for every CRUD override, lifecycle callbacks, multipart uploads, related
+entities, direct route overrides, OpenAPI and security.
+
+## Installation
 
 ### Quarkus CLI
 
@@ -86,7 +107,7 @@ quarkus create app my-app -x=io.quarkiverse.queryable:quarkus-queryable
 <dependency>
     <groupId>io.quarkiverse.queryable</groupId>
     <artifactId>quarkus-queryable</artifactId>
-    <version>4.0.4</version>
+    <version>4.0.5</version>
 </dependency>
 ```
 
@@ -106,7 +127,7 @@ Applications must also include a JDBC driver and a JSON extension, for example:
 ### Gradle
 
 ```groovy
-implementation 'io.quarkiverse.queryable:quarkus-queryable:4.0.4'
+implementation 'io.quarkiverse.queryable:quarkus-queryable:4.0.5'
 ```
 
 ## Documentation
@@ -116,6 +137,7 @@ implementation 'io.quarkiverse.queryable:quarkus-queryable:4.0.4'
 - [Custom Criteria filters](docs/modules/ROOT/pages/custom-filters.adoc)
 - [Hibernate filters and SQL subqueries](docs/modules/ROOT/pages/hibernate-filters.adoc)
 - [REST lifecycle](docs/modules/ROOT/pages/lifecycle.adoc)
+- [QueryableResource](docs/modules/ROOT/pages/custom-resources.adoc)
 - [Security](docs/modules/ROOT/pages/security.adoc)
 - [Testing](docs/modules/ROOT/pages/testing.adoc)
 
@@ -128,6 +150,7 @@ implementation 'io.quarkiverse.queryable:quarkus-queryable:4.0.4'
 - Hibernate filter integration with `@QFilter`.
 - Custom filters through `QueryableFilter<T>` and the Criteria API.
 - REST lifecycle callbacks through `QueryableRsListener<T>`.
+- CRUD overrides and custom routes through `QueryableResource<T, ID>`.
 - Standard Quarkus security configuration.
 
 ## Building from source
