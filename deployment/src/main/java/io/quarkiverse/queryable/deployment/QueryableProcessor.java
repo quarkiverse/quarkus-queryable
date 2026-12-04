@@ -227,7 +227,7 @@ class QueryableProcessor {
                     false, "", new String[0], List.of());
             ResourceProperties properties = new ResourceProperties(
                     true, annotation.value().asString(), true, false, "",
-                    new String[0], false, List.of(tagAnnotation(tag)), Map.of("list", listProperties));
+                    new String[0], false, List.of(), Map.of("list", listProperties));
             resourceProperties.produce(new ResourcePropertiesBuildItem(adapterName, properties));
         }
         generatedResources.produce(new GeneratedResourceBuildItem("META-INF/queryable/openapi-routes",
@@ -302,12 +302,11 @@ class QueryableProcessor {
         }
         resourceProperties.produce(new ResourcePropertiesBuildItem(adapterName,
                 new ResourceProperties(true, qrs.value().asString(), true, false, "",
-                        new String[0], false, resourceAnnotations(resourceClass, tag), disabled)));
+                        new String[0], false, resourceAnnotations(resourceClass), disabled)));
     }
 
-    private List<AnnotationInstance> resourceAnnotations(ClassInfo resourceClass, String tag) {
+    private List<AnnotationInstance> resourceAnnotations(ClassInfo resourceClass) {
         List<AnnotationInstance> annotations = new ArrayList<>();
-        annotations.add(tagAnnotation(tag));
         for (AnnotationInstance annotation : resourceClass.declaredAnnotations()) {
             String name = annotation.name().toString();
             if (name.startsWith("jakarta.annotation.security.") || name.startsWith("io.quarkus.security.")) {
@@ -480,11 +479,6 @@ class QueryableProcessor {
         }
         String entityName = entityClass == null ? resourceClass.name().toString() : entityClass.name().toString();
         return entityName.substring(entityName.lastIndexOf('.') + 1);
-    }
-
-    private AnnotationInstance tagAnnotation(String tag) {
-        return AnnotationInstance.create(OPENAPI_TAG, null,
-                new AnnotationValue[] { AnnotationValue.createStringValue("name", tag) });
     }
 
     private String generatedResourceName(String entityName) {
