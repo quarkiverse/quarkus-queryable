@@ -2,6 +2,8 @@ package io.quarkiverse.queryable.runtime;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.core.UriInfo;
 
 public abstract class QueryableGeneratedResource<T> {
@@ -33,5 +35,12 @@ public abstract class QueryableGeneratedResource<T> {
 
     protected Response deleteInternal(String id) {
         return engine.delete(entityType, id);
+    }
+
+    public final QueryableContext<T, Object> context(
+            QueryableOperation operation, T entity, Object id, UriInfo uriInfo, HttpHeaders headers,
+            SecurityContext securityContext, QueryableDefaultOperations defaults) {
+        return new QueryableContext<>(engine, entityType, operation, entity, id, uriInfo, headers, securityContext,
+                defaults);
     }
 }

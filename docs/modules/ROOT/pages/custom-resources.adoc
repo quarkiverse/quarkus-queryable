@@ -1,0 +1,399 @@
+= QueryableResource: customizing REST endpoints
+
+`QueryableResource<Entity, ID>` lets you customize individual CRUD operations,
+declare REST lifecycle callbacks and add Jakarta REST routes in one resource.
+You override only the methods you need; the other standard operations remain
+available.
+
+== Define the entity and resource
+
+For these examples, `Developer` has a String UUID and stores the team's UUID
+in a scalar field instead of a JPA relationship:
+
+[source,java]
+----
+@Entity
+public class Developer extends PanacheEntityBase {
+    @Id
+    @UuidGenerator
+    public String uuid;
+
+    @QLike
+    public String name;
+
+    @QLike
+    public String surname;
+
+    @QList
+    public String team_uuid;
+
+    @QLogicalDelete
+    public boolean active = true;
+}
+----
+
+Put `@QRs` on the resource instead of the entity:
+
+[source,java]
+----
+@ApplicationScoped
+@QRs("/api/developers")
+@Tag(name = "Developers")
+public class DeveloperResource implements QueryableResource<Developer, String> {
+    // Add only the methods required by your application.
+}
+----
+
+The examples below are independent methods to add inside this class unless
+otherwise noted. Imports are omitted for clarity. Do not leave an `@QRs`
+annotation on `Developer` as well: an entity and a path can each be exposed
+only once. The entity must be an indexed JPA entity with an `@Id` field whose
+type matches `ID`. Declare concrete generic arguments directly on the resource.
+
+An explicit CDI scope is optional. No class-level `@Path` is required; if
+present, it must have exactly the same value as `@QRs`. Standard routes remain
+available, including `/count` and the filtered collection `GET`.
+
+== Methods and routes
+
+The interface extends `QueryableRsListener<Entity>` and defines five default
+methods. Each returns a Jakarta REST `Response` and delegates to `proceed()`
+unless overridden.
+
+[source,java]
+----
+Response create(Entity entity, QueryableContext<Entity, ID> context);
+Response update(ID id, Entity entity, QueryableContext<Entity, ID> context);
+Response delete(ID id, QueryableContext<Entity, ID> context);
+Response get(ID id, QueryableContext<Entity, ID> context);
+Response list(QueryableContext<Entity, ID> context);
+----
+
+[cols="1,2,2"]
+|===
+|Method |Route |Context data
+
+|`create`
+|`POST /api/developers`
+|Request entity; no path ID
+
+|`update`
+|`PUT /api/developers/{id}`
+|Request entity and path ID
+
+|`delete`
+|`DELETE /api/developers/{id}`
+|Path ID
+
+|`get`
+|`GET /api/developers/{id}`
+|Path ID
+
+|`list`
+|`GET /api/developers`
+|Request URI and query parameters
+|===
+
+`GET /api/developers/count` remains a REST Data endpoint; it has no
+`QueryableResource` interface override.
+
+== Request context and route precedence
+
+`QueryableContext<Entity, ID>` provides `getOperation()`, `getEntity()`,
+`getId()`, `getUriInfo()`, `getHeaders()` and `getSecurityContext()`. The
+entity and ID are null when not applicable; the operation is `CREATE`,
+`UPDATE`, `DELETE`, `FETCH` or `LIST`.
+
+`context.proceed()` runs the standard implementation and its Queryable
+lifecycle callbacks, and returns its response. You may inspect or wrap this
+response. It may be invoked only once per context: a second call throws
+`IllegalStateException`. An override that does not call `proceed()` owns the
+entire operation and does not automatically invoke CRUD callbacks.
+
+For a standard CRUD route the priority is:
+
+. A directly declared JAX-RS method for that route.
+. The corresponding `QueryableResource` override.
+. The standard implementation.
+
+Only the selected handler serves the route. An annotated method that takes
+priority does not call the interface override automatically. Methods with
+other paths add endpoints beneath the `@QRs` path. Each independent example
+below illustrates one option; do not combine two alternatives for the same
+route unless you intend this precedence.
+
+== Override create: validation and a response header
+
+[source,java]
+----
+@Override
+public Response create(Developer developer, QueryableContext<Developer, String> context) {
+    if (developer.name == null || developer.name.isBlank()) {
+        return Response.status(Response.Status.BAD_REQUEST)
+                .entity("name is required").build();
+    }
+
+    developer.name = developer.name.trim();
+    String source = context.getHeaders().getHeaderString("X-Source");
+    Response response = context.proceed();
+    return Response.fromResponse(response)
+            .header("X-Source", source == null ? "unknown" : source)
+            .build();
+}
+----
+
+`POST /api/developers` rejects an invalid name before persistence. Otherwise
+the default create and its lifecycle run, and the original response is
+returned with an additional header.
+
+== Override update: custom query parameter
+
+[source,java]
+----
+@Override
+public Response update(String id, Developer developer, QueryableContext<Developer, String> context) {
+    if (developer.name == null || developer.name.isBlank()) {
+        return Response.status(Response.Status.BAD_REQUEST)
+                .entity("name is required").build();
+    }
+
+    boolean uppercase = Boolean.parseBoolean(
+            context.getUriInfo().getQueryParameters().getFirst("uppercase"));
+    if (uppercase) {
+        developer.name = developer.name.toUpperCase(Locale.ROOT);
+    }
+    return context.proceed();
+}
+----
+
+For example, `PUT /api/developers/{uuid}?uppercase=true` changes the incoming
+name and then uses the standard update, including ID consistency checks and
+callbacks.
+
+== Override delete: autonomous logical deletion
+
+[source,java]
+----
+@Inject
+EntityManager entityManager;
+
+@Override
+@Transactional
+public Response delete(String id, QueryableContext<Developer, String> context) {
+    Developer developer = entityManager.find(Developer.class, id);
+    if (developer == null) {
+        return Response.status(Response.Status.NOT_FOUND).build();
+    }
+    developer.active = false;
+    return Response.noContent().build();
+}
+----
+
+This override replaces physical deletion with an application-managed update.
+The transaction persists the change. Because it does not call `proceed()`,
+Queryable DELETE callbacks are not dispatched; implement any required audit
+or validation in the application. `@QLogicalDelete` affects Queryable
+collection filtering, not authorization or every other endpoint.
+
+== Override get: add response metadata
+
+[source,java]
+----
+@Override
+public Response get(String id, QueryableContext<Developer, String> context) {
+    Response response = context.proceed();
+    return Response.fromResponse(response)
+            .header("X-Resource-Type", "developer")
+            .build();
+}
+----
+
+`GET /api/developers/{id}` keeps the standard response, including a 404 for
+a missing entity, and the fetch lifecycle while adding a header.
+
+== Override list: preserve Queryable filters and pagination
+
+[source,java]
+----
+@Override
+public Response list(QueryableContext<Developer, String> context) {
+    Response response = context.proceed();
+    return Response.fromResponse(response)
+            .header("X-Resource-Type", "developer-list")
+            .build();
+}
+----
+
+For example, `GET /api/developers?like.name=ann&startRow=0&pageSize=10`
+retains the Queryable filters, ordering and `startRow`, `pageSize` and
+`listSize` response headers. A fully autonomous list must implement any
+filtering and pagination it needs itself.
+
+== REST lifecycle on the resource
+
+The resource is also a `QueryableRsListener<Developer>`. It can declare
+callbacks directly, alongside separate listener beans for the same entity.
+The callbacks run for the standard operation, including when an override calls
+`proceed()`.
+
+[cols="1,2,2"]
+|===
+|Operation |Before |After
+
+|Create |`@PrePersist` |`@PostPersist`
+|Update |`@PreUpdate` |`@PostUpdate`
+|Delete |`@PreDelete` |`@PostDelete`
+|Get |`@PreFetch` |`@PostFetch`
+|List |`@PreList` |`@PostList`
+|===
+
+[source,java]
+----
+@PrePersist
+@PreUpdate
+void validate(Developer developer) {
+    if (developer.name == null || developer.name.isBlank()) {
+        throw new BadRequestException("name is required");
+    }
+}
+
+@PreDelete
+void beforeDelete(String id) {
+    // Perform application-specific checks for this ID.
+}
+
+@PostList
+void afterList(List<Developer> developers) {
+    // Observe the results.
+}
+
+@Override
+public void onBefore(QueryableEvent<Developer> event) {
+    // Inspect event.operation(), event.entity(), event.id(), etc.
+}
+----
+
+`onAfter(QueryableEvent<Developer>)` is also available. Annotated callbacks
+accept no argument, or one available value: entity, ID, `List<Developer>` for
+`@PostList`, or `QueryableEvent<Developer>`. Event values depend on the
+operation and phase: for example, `@PreFetch` has an ID, not a loaded entity.
+`@PostFetch` runs only when an entity was found.
+
+Before-callbacks can reject or mutate an operation. For list, `@PreList` is
+dispatched after the collection and count queries execute; it cannot change
+their filters. After-callbacks are scheduled after commit when a transaction
+is active, and run immediately when no transaction is active. Exceptions in
+after-callbacks are logged and cannot roll back an already committed write.
+See xref:lifecycle.adoc[REST lifecycle] for validation and transaction details.
+
+An autonomous override or directly annotated custom route does not
+automatically dispatch CRUD callbacks, even when it uses Panache or
+`EntityManager` directly. JPA lifecycle callbacks are separate from these
+Queryable callbacks.
+
+== Additional multipart file upload
+
+Add a normal JAX-RS method to `DeveloperResource`:
+
+[source,java]
+----
+@Inject
+DeveloperFileStore fileStore;
+
+@POST
+@Path("/{uuid}/files")
+@Consumes(MediaType.MULTIPART_FORM_DATA)
+@Produces(MediaType.APPLICATION_JSON)
+public Response upload(@PathParam("uuid") String uuid, @RestForm("file") FileUpload file) {
+    if (Developer.findById(uuid) == null) {
+        return Response.status(Response.Status.NOT_FOUND).build();
+    }
+    if (file == null || file.size() == 0) {
+        return Response.status(Response.Status.BAD_REQUEST).build();
+    }
+    String fileId = fileStore.store(uuid, file.uploadedFile());
+    return Response.status(Response.Status.CREATED)
+            .entity(Map.of("id", fileId)).build();
+}
+----
+
+`DeveloperFileStore` is an application service, not a Queryable API; its
+`store(String developerId, java.nio.file.Path temporaryFile)` method must copy
+the temporary upload to persistent storage. Apply authorization, file size
+limits and content validation. The custom route does not invoke CRUD callbacks.
+
+== Related developers by team UUID
+
+`Team` is a JPA entity with a String UUID. Move `@QRs("/api/teams")` from
+`Team` to a separate resource implementing `QueryableResource<Team, String>`.
+The nested method can query the scalar UUID without `@ManyToOne` or
+`@OneToMany`:
+
+[source,java]
+----
+@ApplicationScoped
+@QRs("/api/teams")
+public class TeamResource implements QueryableResource<Team, String> {
+    @GET
+    @Path("/{uuid}/developers")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response developers(@PathParam("uuid") String teamId) {
+        if (Team.findById(teamId) == null) {
+            return Response.status(Response.Status.NOT_FOUND).build();
+        }
+        List<Developer> developers = Developer.list(
+                "team_uuid = ?1 and active = true order by surname, uuid", teamId);
+        return Response.ok(developers).build();
+    }
+}
+----
+
+`GET /api/teams/{uuid}/developers` executes the query only when requested. It
+is not JPA lazy loading and does not automatically apply Queryable's collection
+filters or callbacks. Add authorization and pagination as needed.
+
+== Override a route directly with Jakarta REST
+
+For full control over the HTTP signature, declare a public, non-static JAX-RS
+method on the resource. This alternative replaces the `delete` interface
+override above and uses the same injected `EntityManager`:
+
+[source,java]
+----
+@DELETE
+@Path("/{uuid}")
+@Transactional
+public Response deleteDeveloper(@PathParam("uuid") String uuid,
+        @HeaderParam("X-Reason") String reason) {
+    Developer developer = entityManager.find(Developer.class, uuid);
+    if (developer == null) {
+        return Response.status(Response.Status.NOT_FOUND).build();
+    }
+    developer.active = false;
+    return Response.noContent().header("X-Reason", reason == null ? "unspecified" : reason).build();
+}
+----
+
+This method has priority over both the interface override and the generated
+DELETE handler. It is autonomous: Queryable CRUD callbacks do not run
+automatically. Use interface overrides and `proceed()` when the standard
+operation and lifecycle are desired.
+
+== OpenAPI and security
+
+With SmallRye OpenAPI installed, generated CRUD, interface overrides and
+additional routes are grouped under the entity's simple name. Set
+`@Tag(name = "Developers")` on the resource to choose a group, or on the entity
+when the resource has no tag. The grouping is applied at application startup.
+Method-level OpenAPI annotations such as `@Operation` are supported.
+
+Class-level Jakarta/Quarkus security annotations are applied to generated
+routes; security annotations on an override apply to its generated route.
+Secure custom endpoints explicitly as appropriate. Class-level `@Consumes`
+and `@Produces` are copied to the generated resource. For forwarded custom
+methods, JAX-RS, RESTEasy Reactive, OpenAPI and security method annotations
+and parameter annotations are copied. Other method-level annotations run on
+the CDI resource method but are not necessarily applied to the generated
+endpoint.
+Declare custom REST parameters on the method itself: JAX-RS field or property
+injection on a resource without class-level `@Path` is not forwarded.

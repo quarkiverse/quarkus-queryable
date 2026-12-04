@@ -12,6 +12,15 @@ import static org.hamcrest.Matchers.hasSize;
 class ProductResourceTest {
 
     @Test
+    void customResourceWorksWithoutOpenApi() {
+        long id = ((Number) given().contentType(ContentType.JSON)
+                .body("{\"name\":\"custom\"}")
+                .post("/api/custom-items").then().statusCode(201).extract().path("id")).longValue();
+        given().get("/api/custom-items/ping").then().statusCode(200).body(equalTo("pong"));
+        given().delete("/api/custom-items/" + id).then().statusCode(204);
+    }
+
+    @Test
     void extensionWorksAsAnExternalDependency() {
         given()
                 .contentType(ContentType.JSON)

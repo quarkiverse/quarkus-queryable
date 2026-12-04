@@ -3,6 +3,12 @@
 Lifecycle behavior belongs in `service.rs` and is implemented with
 `QueryableRsListener<T>`.
 
+Alternatively, a `@QRs`-annotated `QueryableResource<T, ID>` is itself a
+listener and can declare the same callbacks. Its autonomous overrides and
+custom routes do not automatically execute CRUD callbacks; calling
+`context.proceed()` executes the standard operation and its callbacks. See
+xref:custom-resources.adoc[Custom REST resources].
+
 == Callback annotations
 
 [cols="1,2"]
@@ -32,6 +38,11 @@ A callback may accept:
 * the entity identifier;
 * `List<T>` for `@PostList`;
 * `QueryableEvent<T>` for access to all operation metadata.
+
+The chosen value must be available in the specific operation and phase.
+For example, `@PreFetch` receives the ID before the entity is loaded, while
+`@PostFetch` runs only when it was found. `@PreList` is dispatched after the
+collection and count queries have executed, so it cannot change their filters.
 
 == Audit fields
 
@@ -99,6 +110,7 @@ responses. These are Queryable listener annotations, not the JPA lifecycle
 annotations with the same names.
 
 Pre-callbacks execute before persistence and can reject or mutate the entity.
-Post-callbacks for write operations are registered as JTA synchronizations and
-run only after commit. Exceptions from post-callbacks are logged and cannot
-roll back a transaction that already committed.
+When a transaction is active, post-callbacks are registered as JTA
+synchronizations and run only after commit. Without an active transaction they
+run immediately. Exceptions from post-callbacks are logged and cannot roll
+back a transaction that already committed.
