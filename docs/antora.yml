@@ -1,5 +1,5 @@
 name: quarkus-queryable
-title: Quarkus Queryable
+title: Queryable
 version: dev
 nav:
   - modules/ROOT/nav.adoc
