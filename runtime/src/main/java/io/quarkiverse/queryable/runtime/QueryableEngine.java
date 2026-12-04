@@ -196,6 +196,15 @@ public class QueryableEngine {
         return entityManager.find(entityType, id);
     }
 
+    <T> T fetchEntity(Class<T> entityType, Object id) {
+        dispatchBefore(entityType, QueryableOperation.FETCH, null, id);
+        T entity = entityManager.find(entityType, id);
+        if (entity != null) {
+            dispatchAfter(entityType, QueryableOperation.FETCH, entity, id);
+        }
+        return entity;
+    }
+
     public long count(Class<?> entityType) {
         return entityManager.createQuery(
                 "select count(e) from " + entityType.getSimpleName() + " e", Long.class).getSingleResult();

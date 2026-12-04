@@ -1,4 +1,4 @@
 name: Quarkus Queryable
 release:
-  current-version: "3.16"
-  next-version: "3.17-SNAPSHOT"
+  current-version: "3.17"
+  next-version: "3.18-SNAPSHOT"
