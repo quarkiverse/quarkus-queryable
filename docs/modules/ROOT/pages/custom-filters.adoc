@@ -49,6 +49,41 @@ The entity type is inferred from `QueryableFilter<Developer>`, including when
 it is declared on a generic superclass. Existing implementations that override
 `entityType()` remain supported.
 
+== Programmatic Hibernate filters
+
+A contributor can also register an existing Hibernate filter without
+constructing a Criteria predicate:
+
+[source,java]
+----
+@ApplicationScoped
+public class WidgetFilter implements QueryableFilter<Widget> {
+    @Inject
+    SecurityIdentity securityIdentity;
+
+    @Override
+    public void contribute(QueryableFilterContext<Widget> context) {
+        if (securityIdentity.isAnonymous()) {
+            throw new ForbiddenException();
+        }
+        context.filter("Widget.owner.visible",
+                Map.of("owner", securityIdentity.getPrincipal().getName()));
+    }
+}
+----
+
+The filter must be declared on `Widget` with Hibernate `@FilterDef` and
+`@Filter`. The contributor is invoked separately for the collection and
+its filtered count, so it must register the same restrictions for both.
+Collection-valued parameters are supported and must be nonempty.
+Duplicate contributions, simultaneous activation through `@QFilter`, and
+filters already enabled on the session are rejected.
+
+This affects collection queries, not `/count` or other CRUD operations.
+Do not silently skip an authorization filter for an anonymous user; reject
+the request or enforce authentication before reaching the contributor. Secure
+other routes separately.
+
 The context does not expose the enclosing Criteria query, so it cannot create
 Criteria subqueries directly. For application-defined SQL conditions and
 subqueries, see xref:hibernate-filters.adoc[Hibernate filters].

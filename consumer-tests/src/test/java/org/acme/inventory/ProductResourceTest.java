@@ -29,6 +29,12 @@ class ProductResourceTest {
         given().queryParam("like.name", "updated").get("/api/custom-items").then().statusCode(200)
                 .header("X-Override", "list").header("listSize", "1")
                 .body("$", hasSize(1)).body("[0].name", equalTo("updated"));
+        given().queryParam("filter.names", "updated").queryParam("filter.contributor", "updated")
+                .get("/api/custom-items").then().statusCode(200)
+                .header("listSize", "1").body("$", hasSize(1));
+        given().queryParam("filter.names", "updated").queryParam("filter.contributor", "other")
+                .get("/api/custom-items").then().statusCode(200)
+                .header("listSize", "0").body("$", hasSize(0));
         given().get("/api/custom-items/groups/updated/items").then().statusCode(200)
                 .body("$", hasSize(1)).body("[0].name", equalTo("updated"));
         given().multiPart("file", "item.txt", "uploaded", "text/plain")

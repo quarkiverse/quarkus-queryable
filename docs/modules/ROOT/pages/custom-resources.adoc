@@ -229,6 +229,50 @@ retains the Queryable filters, ordering and `startRow`, `pageSize` and
 `listSize` response headers. A fully autonomous list must implement any
 filtering and pagination it needs itself.
 
+=== Add Hibernate filters programmatically
+
+`context.filter(name, parameters)` registers an existing Hibernate `@Filter`
+before `proceed()`. For example, suppose `Widget` declares a filter named
+`Widget.owner.visible` with a String parameter named `owner`:
+
+[source,java]
+----
+@Inject
+SecurityIdentity securityIdentity;
+
+@Override
+public Response list(QueryableContext<Widget, String> context) {
+    if (securityIdentity.isAnonymous()) {
+        throw new ForbiddenException();
+    }
+
+    context.filter("Widget.owner.visible",
+            Map.of("owner", securityIdentity.getPrincipal().getName()));
+    Response response = context.proceed();
+    return Response.fromResponse(response)
+            .header("X-Resource-Type", "widget-list")
+            .build();
+}
+----
+
+The resource must implement `QueryableResource<Widget, String>` and the filter
+must be declared on `Widget` with Hibernate `@FilterDef` and `@Filter`.
+Collection-valued parameters are supported, for example
+`context.filter("Widget.obj.ids", Map.of("ids", ids))` where `ids` is a
+nonempty `Collection` of the Hibernate parameter's element type.
+
+Filters are applied to both the results and `listSize`, combined with the
+other Queryable conditions, and disabled after each query, including on
+failure. Call `filter` before `proceed` and only for a list operation. A
+filter cannot be contributed twice, activated through `@QFilter` for the
+same request, or already enabled on the Hibernate session. These conflicts
+fail rather than replacing an existing filter.
+
+This affects the collection operation only, not `/count` or other CRUD
+routes. Enforce authorization separately for every route that exposes data.
+For an entity-wide collection contribution, see
+xref:custom-filters.adoc[Custom Criteria filters].
+
 == REST lifecycle on the resource
 
 The resource is also a `QueryableRsListener<Developer>`. It can declare
