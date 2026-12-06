@@ -1,4 +1,4 @@
-package io.quarkiverse.queryable.runtime;
+package io.quarkiverse.queryable.runtime.internal.hibernate;
 
 import java.time.DateTimeException;
 import java.util.ArrayList;
@@ -18,7 +18,10 @@ import org.hibernate.engine.spi.FilterDefinition;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.hibernate.metamodel.mapping.JdbcMapping;
 
-final class HibernateFilterScope implements AutoCloseable {
+import io.quarkiverse.queryable.runtime.QFilter;
+import io.quarkiverse.queryable.runtime.QOption;
+
+public final class HibernateFilterScope implements AutoCloseable {
     private final Session session;
     private final List<String> enabled = new ArrayList<>();
 
@@ -26,7 +29,7 @@ final class HibernateFilterScope implements AutoCloseable {
         this.session = session;
     }
 
-    static HibernateFilterScope open(EntityManager entityManager, Class<?> entityType,
+    public static HibernateFilterScope open(EntityManager entityManager, Class<?> entityType,
             MultivaluedMap<String, String> parameters, HibernateFilterParameters contributedFilters) {
         QFilter[] mappings = entityType.getAnnotationsByType(QFilter.class);
         if (mappings.length == 0 && contributedFilters.filters().isEmpty()) {
