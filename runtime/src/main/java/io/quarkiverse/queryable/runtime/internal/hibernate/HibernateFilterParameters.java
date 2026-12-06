@@ -1,4 +1,4 @@
-package io.quarkiverse.queryable.runtime;
+package io.quarkiverse.queryable.runtime.internal.hibernate;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -6,17 +6,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-final class HibernateFilterParameters {
+public final class HibernateFilterParameters {
     private final Map<String, Map<String, Object>> filters = new LinkedHashMap<>();
 
-    HibernateFilterParameters() {
+    public HibernateFilterParameters() {
     }
 
-    HibernateFilterParameters(HibernateFilterParameters other) {
+    public HibernateFilterParameters(HibernateFilterParameters other) {
         filters.putAll(other.filters);
     }
 
-    void add(String name, Map<String, ?> parameters) {
+    public void add(String name, Map<String, ?> parameters) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Hibernate filter name must not be blank");
         }

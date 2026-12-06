@@ -11,6 +11,8 @@ import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.ws.rs.core.MultivaluedMap;
 
+import io.quarkiverse.queryable.runtime.internal.hibernate.HibernateFilterParameters;
+
 public final class QueryableFilterContext<T> {
     private final CriteriaBuilder criteriaBuilder;
     private final Root<T> root;
