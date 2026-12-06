@@ -2,6 +2,7 @@ package io.quarkiverse.queryable.runtime;
 
 import java.time.DateTimeException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,9 +27,9 @@ final class HibernateFilterScope implements AutoCloseable {
     }
 
     static HibernateFilterScope open(EntityManager entityManager, Class<?> entityType,
-            MultivaluedMap<String, String> parameters) {
+            MultivaluedMap<String, String> parameters, HibernateFilterParameters contributedFilters) {
         QFilter[] mappings = entityType.getAnnotationsByType(QFilter.class);
-        if (mappings.length == 0) {
+        if (mappings.length == 0 && contributedFilters.filters().isEmpty()) {
             return new HibernateFilterScope(null);
         }
 
@@ -110,11 +111,30 @@ final class HibernateFilterScope implements AutoCloseable {
                 }
             }
         }
+        for (Map.Entry<String, Map<String, Object>> entry : contributedFilters.filters().entrySet()) {
+            if (!hasFilter(entityType, entry.getKey())) {
+                throw new IllegalStateException("No Hibernate @Filter named " + entry.getKey()
+                        + " on " + entityType.getName());
+            }
+            FilterDefinition definition = factory.getFilterDefinition(entry.getKey());
+            if (definition == null) {
+                throw new IllegalStateException("No Hibernate @FilterDef named " + entry.getKey());
+            }
+            definitions.put(entry.getKey(), definition);
+            if (values.putIfAbsent(entry.getKey(), entry.getValue()) != null) {
+                throw new IllegalStateException("Hibernate filter " + entry.getKey()
+                        + " was contributed and activated by a query parameter");
+            }
+        }
         for (Map.Entry<String, Map<String, Object>> entry : values.entrySet()) {
             FilterDefinition definition = definitions.get(entry.getKey());
             for (String required : definition.getParameterNames()) {
                 if (!entry.getValue().containsKey(required) && definition.getParameterResolver(required) == null) {
                     String queryParam = configuredParameters.get(entry.getKey() + "\0" + required);
+                    if (queryParam == null && contributedFilters.filters().containsKey(entry.getKey())) {
+                        throw new IllegalStateException("Missing parameter " + required
+                                + " for contributed Hibernate filter " + entry.getKey());
+                    }
                     if (queryParam == null) {
                         throw new IllegalStateException("No @QFilter mapping for parameter "
                                 + required + " in " + entry.getKey());
@@ -133,7 +153,13 @@ final class HibernateFilterScope implements AutoCloseable {
             for (Map.Entry<String, Map<String, Object>> entry : values.entrySet()) {
                 org.hibernate.Filter filter = session.enableFilter(entry.getKey());
                 scope.enabled.add(entry.getKey());
-                entry.getValue().forEach(filter::setParameter);
+                entry.getValue().forEach((name, value) -> {
+                    if (value instanceof Collection<?> collection) {
+                        filter.setParameterList(name, collection);
+                    } else {
+                        filter.setParameter(name, value);
+                    }
+                });
                 filter.validate();
             }
             return scope;
