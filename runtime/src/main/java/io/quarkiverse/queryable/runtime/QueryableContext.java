@@ -1,5 +1,7 @@
 package io.quarkiverse.queryable.runtime;
 
+import java.util.Map;
+
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
@@ -19,6 +21,7 @@ public final class QueryableContext<Entity, ID> {
     private final HttpHeaders headers;
     private final SecurityContext securityContext;
     private final QueryableDefaultOperations defaults;
+    private final HibernateFilterParameters filters = new HibernateFilterParameters();
     private boolean proceeded;
 
     QueryableContext(QueryableEngine engine, Class<Entity> entityType, QueryableOperation operation,
@@ -60,6 +63,16 @@ public final class QueryableContext<Entity, ID> {
     }
 
     /**
+     * Adds a Hibernate filter to the default list and its filtered count.
+     */
+    public void filter(String name, Map<String, ?> parameters) {
+        if (operation != QueryableOperation.LIST || proceeded) {
+            throw new IllegalStateException("Hibernate filters can only be added before proceeding with a list");
+        }
+        filters.add(name, parameters);
+    }
+
+    /**
      * Executes the standard Queryable/REST Data implementation for this operation.
      */
     public Response proceed() {
@@ -72,7 +85,7 @@ public final class QueryableContext<Entity, ID> {
             case UPDATE -> defaults.update(id, entity, uriInfo);
             case DELETE -> defaults.delete(id);
             case FETCH -> defaults.get(id);
-            case LIST -> engine.list(entityType, uriInfo);
+            case LIST -> engine.list(entityType, uriInfo, filters);
         };
     }
 }

@@ -3,6 +3,7 @@ package io.quarkiverse.queryable.runtime;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -17,12 +18,19 @@ public final class QueryableFilterContext<T> {
     private final List<Predicate> predicates = new ArrayList<>();
     private final List<Predicate> orPredicates = new ArrayList<>();
     private final Set<String> orParameters = new LinkedHashSet<>();
+    private final HibernateFilterParameters filters;
 
     public QueryableFilterContext(CriteriaBuilder criteriaBuilder, Root<T> root,
             MultivaluedMap<String, String> queryParameters) {
+        this(criteriaBuilder, root, queryParameters, new HibernateFilterParameters());
+    }
+
+    QueryableFilterContext(CriteriaBuilder criteriaBuilder, Root<T> root,
+            MultivaluedMap<String, String> queryParameters, HibernateFilterParameters filters) {
         this.criteriaBuilder = criteriaBuilder;
         this.root = root;
         this.queryParameters = queryParameters;
+        this.filters = filters;
     }
 
     public CriteriaBuilder criteriaBuilder() {
@@ -43,6 +51,13 @@ public final class QueryableFilterContext<T> {
 
     public void add(Predicate predicate) {
         predicates.add(predicate);
+    }
+
+    /**
+     * Adds a Hibernate filter to the current collection or count query.
+     */
+    public void filter(String name, Map<String, ?> parameters) {
+        filters.add(name, parameters);
     }
 
     public List<String> orParams(String name) {
