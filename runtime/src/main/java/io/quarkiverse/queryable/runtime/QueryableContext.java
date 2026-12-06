@@ -7,6 +7,8 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.core.UriInfo;
 
+import io.quarkiverse.queryable.runtime.internal.hibernate.HibernateFilterParameters;
+
 /**
  * The current operation and its default REST Data implementation.
  */
