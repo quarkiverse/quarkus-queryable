@@ -2,6 +2,8 @@ package io.quarkiverse.queryable.example.service.rs;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.Map;
 
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -68,6 +70,15 @@ public class QueryableRecordResource implements QueryableResource<QueryableRecor
 
     @Override
     public Response list(QueryableContext<QueryableRecord, Long> context) {
+        String team = context.getUriInfo().getQueryParameters().getFirst("test.team");
+        if (team != null) {
+            context.filter("QueryableRecord.team", Map.of("team", team));
+        }
+        String ids = context.getUriInfo().getQueryParameters().getFirst("test.ids");
+        if (ids != null) {
+            context.filter("QueryableRecord.ids", Map.of("ids",
+                    Arrays.stream(ids.split(",")).map(String::trim).map(Long::valueOf).toList()));
+        }
         return withHeader(context.proceed(), "X-Queryable-List", "handled");
     }
 

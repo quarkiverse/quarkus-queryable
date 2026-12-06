@@ -2,10 +2,13 @@ package io.quarkiverse.queryable.runtime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
 
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -21,6 +24,7 @@ import io.quarkiverse.queryable.example.model.Customer;
 import io.quarkiverse.queryable.example.model.InvalidFilterSample;
 import io.quarkiverse.queryable.example.model.InvalidOptionSamples;
 import io.quarkiverse.queryable.example.model.OptionSample;
+import io.quarkiverse.queryable.example.model.QueryableRecord;
 import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
@@ -64,6 +68,51 @@ class HibernateFilterScopeTest {
         } finally {
             session.disableFilter("Customer.coordinator");
         }
+    }
+
+    @Test
+    @Transactional
+    void contributedFiltersCleanUpAfterFailuresAndPreserveExistingSessionFilters() {
+        Session session = entityManager.unwrap(Session.class);
+        MultivaluedMap<String, String> parameters = new MultivaluedHashMap<>();
+        parameters.add("test.contributor", "team-a");
+        parameters.add("test.invalid", "true");
+        assertThrows(RuntimeException.class,
+                () -> engine.list(QueryableRecord.class, uriInfo(parameters)));
+        assertNull(session.getEnabledFilter("QueryableRecord.contributor"));
+        assertNull(session.getEnabledFilter("QueryableRecord.invalidSql"));
+
+        org.hibernate.Filter existing = session.enableFilter("QueryableRecord.contributor").setParameter("team", "existing");
+        try {
+            parameters.remove("test.invalid");
+            assertThrows(IllegalStateException.class,
+                    () -> engine.list(QueryableRecord.class, uriInfo(parameters)));
+            assertSame(existing, session.getEnabledFilter("QueryableRecord.contributor"));
+        } finally {
+            session.disableFilter("QueryableRecord.contributor");
+        }
+    }
+
+    @Test
+    void contributedFiltersRejectInvalidAndDuplicateDefinitions() {
+        QueryableFilterContext<QueryableRecord> filters = new QueryableFilterContext<>(null, null,
+                new MultivaluedHashMap<>());
+        assertThrows(IllegalArgumentException.class,
+                () -> filters.filter("QueryableRecord.ids", Map.of("ids", List.of())));
+        filters.filter("QueryableRecord.team", Map.of("team", "team-a"));
+        assertThrows(IllegalStateException.class,
+                () -> filters.filter("QueryableRecord.team", Map.of("team", "team-b")));
+    }
+
+    @Test
+    @Transactional
+    void contributedFiltersRequireExistingDefinitionsAndRequiredParameters() {
+        MultivaluedMap<String, String> parameters = new MultivaluedHashMap<>();
+        parameters.add("test.missing", "true");
+        assertThrows(IllegalStateException.class, () -> engine.list(QueryableRecord.class, uriInfo(parameters)));
+        parameters.clear();
+        parameters.add("test.unknown", "true");
+        assertThrows(IllegalStateException.class, () -> engine.list(QueryableRecord.class, uriInfo(parameters)));
     }
 
     @Test

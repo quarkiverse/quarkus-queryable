@@ -99,6 +99,41 @@ class QueryableCustomResourceTest {
     }
 
     @Test
+    void hibernateFiltersFromResourceAndContributorApplyBeforePaginationAndCount() {
+        long first = createRecordWithTeam("filter-record-a", "team-a");
+        long second = createRecordWithTeam("filter-record-b", "team-a");
+        long third = createRecordWithTeam("filter-record-c", "team-b");
+        try {
+            given().queryParam("test.team", "team-a")
+                    .queryParam("test.contributor", "team-a")
+                    .queryParam("test.ids", first + "," + second + "," + third)
+                    .queryParam("orderBy", "name")
+                    .queryParam("pageSize", "1")
+                    .queryParam("startRow", "1")
+                    .get("/api/queryable-records").then()
+                    .statusCode(200).header("listSize", "2")
+                    .header("X-Queryable-List", "handled")
+                    .body("$", hasSize(1)).body("[0].name", equalTo("filter-record-b"));
+
+            given().queryParam("test.contributor", "team-b")
+                    .queryParam("obj.name", "filter-record-c")
+                    .get("/api/queryable-records").then()
+                    .statusCode(200).header("listSize", "1")
+                    .body("$", hasSize(1)).body("[0].name", equalTo("filter-record-c"));
+
+            given().queryParam("test.team", "team-a").queryParam("mapped.team", "team-b")
+                    .get("/api/queryable-records").then().statusCode(500);
+            given().queryParam("obj.name", "filter-record-c")
+                    .get("/api/queryable-records").then()
+                    .statusCode(200).header("listSize", "1");
+        } finally {
+            given().delete("/api/queryable-records/" + first);
+            given().delete("/api/queryable-records/" + second);
+            given().delete("/api/queryable-records/" + third);
+        }
+    }
+
+    @Test
     void interfaceDefaultMethodsProceedWithoutResourceOverrides() {
         long id = ((Number) given().contentType(ContentType.JSON)
                 .body("""
@@ -250,6 +285,13 @@ class QueryableCustomResourceTest {
                 .body("""
                         {"name":"%s","memberships":["%s"]}
                         """.formatted(name, membership))
+                .post("/api/queryable-records").then().statusCode(201)
+                .extract().path("id")).longValue();
+    }
+
+    private long createRecordWithTeam(String name, String team) {
+        return ((Number) given().contentType(ContentType.JSON)
+                .body("{\"name\":\"" + name + "\",\"teamId\":\"" + team + "\"}")
                 .post("/api/queryable-records").then().statusCode(201)
                 .extract().path("id")).longValue();
     }

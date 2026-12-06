@@ -84,6 +84,10 @@ public class QueryableEngine {
     Instance<QueryableFilterMarker> filterBeans;
 
     public <T> Response list(Class<T> entityType, UriInfo uriInfo) {
+        return list(entityType, uriInfo, new HibernateFilterParameters());
+    }
+
+    <T> Response list(Class<T> entityType, UriInfo uriInfo, HibernateFilterParameters contributedFilters) {
         MultivaluedMap<String, String> parameters = uriInfo.getQueryParameters();
         int startRow = integer(parameters, "startRow", 0);
         int pageSize = integer(parameters, "pageSize", 10);
@@ -94,23 +98,25 @@ public class QueryableEngine {
         CriteriaQuery<Long> countQuery = cb.createQuery(Long.class);
         Root<T> countRoot = countQuery.from(entityType);
         countQuery.select(cb.count(countRoot));
-        List<Predicate> countPredicates = predicates(entityType, cb, countRoot, parameters);
+        HibernateFilterParameters countFilters = new HibernateFilterParameters(contributedFilters);
+        List<Predicate> countPredicates = predicates(entityType, cb, countRoot, parameters, countFilters);
         if (!countPredicates.isEmpty()) {
             countQuery.where(countPredicates.toArray(Predicate[]::new));
         }
-        try (HibernateFilterScope ignored = HibernateFilterScope.open(entityManager, entityType, parameters)) {
+        try (HibernateFilterScope ignored = HibernateFilterScope.open(entityManager, entityType, parameters, countFilters)) {
             total = entityManager.createQuery(countQuery).getSingleResult();
         }
 
         CriteriaQuery<T> query = cb.createQuery(entityType);
         Root<T> root = query.from(entityType);
         query.select(root);
-        List<Predicate> predicates = predicates(entityType, cb, root, parameters);
+        HibernateFilterParameters listFilters = new HibernateFilterParameters(contributedFilters);
+        List<Predicate> predicates = predicates(entityType, cb, root, parameters, listFilters);
         if (!predicates.isEmpty()) {
             query.where(predicates.toArray(Predicate[]::new));
         }
         applyOrder(cb, query, root, parameters.getFirst("orderBy"), entityType);
-        try (HibernateFilterScope ignored = HibernateFilterScope.open(entityManager, entityType, parameters)) {
+        try (HibernateFilterScope ignored = HibernateFilterScope.open(entityManager, entityType, parameters, listFilters)) {
             var typedQuery = entityManager.createQuery(query);
             if (pageSize > 0) {
                 typedQuery.setFirstResult(startRow).setMaxResults(pageSize);
@@ -222,7 +228,7 @@ public class QueryableEngine {
     }
 
     private <T> List<Predicate> predicates(Class<T> entityType, CriteriaBuilder cb, Root<T> root,
-            MultivaluedMap<String, String> parameters) {
+            MultivaluedMap<String, String> parameters, HibernateFilterParameters filters) {
         List<Predicate> predicates = new ArrayList<>();
         List<Predicate> alternatives = new ArrayList<>();
         Set<String> handledOrParameters = new HashSet<>();
@@ -352,7 +358,7 @@ public class QueryableEngine {
                         : convert(Boolean.class, value)));
             }
         }
-        applyFilters(entityType, cb, root, parameters, predicates, alternatives, handledOrParameters);
+        applyFilters(entityType, cb, root, parameters, predicates, alternatives, handledOrParameters, filters);
         for (String name : parameters.keySet()) {
             if (name.startsWith("or.") && !handledOrParameters.contains(name)) {
                 throw new BadRequestException("Unsupported OR query parameter: " + name);
@@ -472,8 +478,8 @@ public class QueryableEngine {
     @SuppressWarnings({ "rawtypes", "unchecked" })
     private <T> void applyFilters(Class<T> entityType, CriteriaBuilder cb, Root<T> root,
             MultivaluedMap<String, String> parameters, List<Predicate> predicates,
-            List<Predicate> alternatives, Set<String> handledOrParameters) {
-        QueryableFilterContext<T> context = new QueryableFilterContext<>(cb, root, parameters);
+            List<Predicate> alternatives, Set<String> handledOrParameters, HibernateFilterParameters filters) {
+        QueryableFilterContext<T> context = new QueryableFilterContext<>(cb, root, parameters, filters);
         for (QueryableFilterMarker marker : filterBeans) {
             QueryableFilter filter = (QueryableFilter) marker;
             if (filter.entityType().equals(entityType)) {
