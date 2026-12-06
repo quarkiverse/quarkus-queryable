@@ -3,6 +3,7 @@ package org.acme.inventory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -60,6 +61,10 @@ public class CustomItemResource implements QueryableResource<CustomItem, Long> {
 
     @Override
     public Response list(QueryableContext<CustomItem, Long> context) {
+        String name = context.getUriInfo().getQueryParameters().getFirst("filter.names");
+        if (name != null) {
+            context.filter("CustomItem.names", Map.of("names", List.of(name)));
+        }
         return marked(context.proceed(), "list");
     }
 
