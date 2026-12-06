@@ -1,8 +1,7 @@
-# 4.0.5 release notes
+# 4.0.6 release notes
 
-- Customize individual CRUD endpoints with `@QRs` and
-  `QueryableResource<Entity, ID>`, or define additional JAX-RS routes.
-- Access request context and delegate once to the standard implementation with
-  `proceed()`. Resource classes can also declare REST lifecycle callbacks.
-- Group generated and custom endpoints by entity or explicit OpenAPI `@Tag`.
-- Document multipart uploads, scalar-ID related routes, security and validation.
+- Contribute Hibernate filters programmatically from custom resources and
+  `QueryableFilter` beans, including collection-valued parameters.
+- Apply contributed filters to both the results and filtered count while
+  preserving Queryable filters, ordering and pagination.
+- Group internal Hibernate filter implementation classes in a dedicated package.
