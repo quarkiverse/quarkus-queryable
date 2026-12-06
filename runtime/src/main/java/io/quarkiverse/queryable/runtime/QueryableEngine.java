@@ -54,6 +54,8 @@ import jakarta.ws.rs.core.UriInfo;
 
 import org.jboss.logging.Logger;
 
+import io.quarkiverse.queryable.runtime.internal.hibernate.HibernateFilterParameters;
+import io.quarkiverse.queryable.runtime.internal.hibernate.HibernateFilterScope;
 import io.quarkiverse.queryable.runtime.spi.QueryableFilterMarker;
 import io.quarkiverse.queryable.runtime.spi.QueryableRsListenerMarker;
 
