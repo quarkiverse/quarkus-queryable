@@ -1,4 +1,5 @@
 [![Version](https://img.shields.io/maven-central/v/io.quarkiverse.queryable/quarkus-queryable?logo=apache-maven&style=flat-square)](https://central.sonatype.com/artifact/io.quarkiverse.queryable/quarkus-queryable)
+[![3.x version](https://img.shields.io/maven-central/v/io.quarkiverse.queryable/quarkus-queryable?versionPrefix=3.&label=3.x&logo=apache-maven&style=flat-square)](https://central.sonatype.com/artifact/io.quarkiverse.queryable/quarkus-queryable)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square)](https://www.apache.org/licenses/LICENSE-2.0)
 
 # Quarkus Queryable
@@ -89,6 +90,16 @@ entities, direct route overrides, OpenAPI and security.
 
 ## Installation
 
+Queryable has separate release lines for Quarkus 3 and Quarkus 4:
+
+| Quarkus | Queryable version | Tested with |
+| --- | --- | --- |
+| 3 | `3.18` (3.x release line) | Quarkus `3.40.1` |
+| 4 | `4.0.6` (4.x release line) | Quarkus `4.0.1` |
+
+The `4.0.6` consumer tests also pass with Quarkus `3.40.1`, but use the 3.x
+release line for Quarkus 3 projects to match that compatibility stream.
+
 ### Quarkus CLI
 
 ```bash
@@ -103,13 +114,17 @@ quarkus create app my-app -x=io.quarkiverse.queryable:quarkus-queryable
 
 ### Maven
 
+For Quarkus 4:
+
 ```xml
 <dependency>
     <groupId>io.quarkiverse.queryable</groupId>
     <artifactId>quarkus-queryable</artifactId>
-    <version>4.0.5</version>
+    <version>4.0.6</version>
 </dependency>
 ```
+
+For Quarkus 3, use version `3.18`.
 
 Applications must also include a JDBC driver and a JSON extension, for example:
 
@@ -126,9 +141,13 @@ Applications must also include a JDBC driver and a JSON extension, for example:
 
 ### Gradle
 
+For Quarkus 4:
+
 ```groovy
-implementation 'io.quarkiverse.queryable:quarkus-queryable:4.0.5'
+implementation 'io.quarkiverse.queryable:quarkus-queryable:4.0.6'
 ```
+
+For Quarkus 3, use version `3.18`.
 
 ## Documentation
 
