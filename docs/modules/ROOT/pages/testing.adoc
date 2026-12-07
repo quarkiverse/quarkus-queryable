@@ -36,6 +36,8 @@ Before a release, validate at least one real application from each category:
 * existing Queryable 3 project migrated incrementally;
 * JVM build, dev mode and native build.
 
-The CI workflow runs with a parameterized `quarkus.version`. Add the oldest
-supported LTS and the current supported Quarkus line to the matrix. Ecosystem
-CI should later verify Quarkus `main` snapshots.
+The 4.x CI workflow tests the `4.0.6` artifact against Quarkus `4.0.1` and
+also runs its consumer tests against Quarkus `3.40.1`. The separate 3.x
+release workflow builds the `3.18` line against Quarkus `3.40.1`. Add the
+oldest supported LTS and the current supported Quarkus line to the matrix.
+Ecosystem CI should later verify Quarkus `main` snapshots.
