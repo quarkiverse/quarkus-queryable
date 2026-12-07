@@ -1,5 +1,6 @@
 [![Version](https://img.shields.io/maven-central/v/io.quarkiverse.queryable/quarkus-queryable?logo=apache-maven&style=flat-square)](https://central.sonatype.com/artifact/io.quarkiverse.queryable/quarkus-queryable)
-[![Build](https://img.shields.io/github/actions/workflow/status/quarkiverse/quarkus-queryable/build.yml?branch=main&logo=GitHub&style=flat-square)](https://github.com/quarkiverse/quarkus-queryable/actions?query=workflow%3ABuild)
+[![3.x version](https://img.shields.io/maven-central/v/io.quarkiverse.queryable/quarkus-queryable?versionPrefix=3.&label=3.x&logo=apache-maven&style=flat-square)](https://central.sonatype.com/artifact/io.quarkiverse.queryable/quarkus-queryable)
+[![Build](https://img.shields.io/github/actions/workflow/status/quarkiverse/quarkus-queryable/build.yml?branch=3.x&logo=GitHub&style=flat-square)](https://github.com/quarkiverse/quarkus-queryable/actions?query=workflow%3ABuild)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square)](https://www.apache.org/licenses/LICENSE-2.0)
 
 # Quarkus Queryable
@@ -66,8 +67,15 @@ GET    /api/developers/count
 
 ## Installation
 
-> These Quarkiverse coordinates are not published yet. They will be available
-> from Maven Central after the first Quarkiverse release.
+Queryable has separate release lines for Quarkus 3 and Quarkus 4:
+
+| Quarkus | Queryable version | Tested with |
+| --- | --- | --- |
+| 3 | `3.18` (3.x release line) | Quarkus `3.40.1` |
+| 4 | `4.0.6` (4.x release line) | Quarkus `4.0.1` |
+
+The `4.0.6` consumer tests also pass with Quarkus `3.40.1`, but use the 3.x
+release line for Quarkus 3 projects to match that compatibility stream.
 
 ### Quarkus CLI
 
@@ -87,7 +95,7 @@ quarkus create app my-app -x=io.quarkiverse.queryable:quarkus-queryable
 <dependency>
     <groupId>io.quarkiverse.queryable</groupId>
     <artifactId>quarkus-queryable</artifactId>
-    <version>3.16</version>
+    <version>3.18</version>
 </dependency>
 ```
 
@@ -107,7 +115,7 @@ Applications must also include a JDBC driver and a JSON extension, for example:
 ### Gradle
 
 ```groovy
-implementation 'io.quarkiverse.queryable:quarkus-queryable:3.16'
+implementation 'io.quarkiverse.queryable:quarkus-queryable:3.18'
 ```
 
 ## Documentation
