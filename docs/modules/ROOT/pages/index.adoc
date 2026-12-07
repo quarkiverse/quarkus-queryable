@@ -9,14 +9,32 @@ counting, OpenAPI and transactions remain owned by the official
 
 == Installation
 
-[source,xml,subs=attributes+]
+[source,xml]
 ----
 <dependency>
     <groupId>io.quarkiverse.queryable</groupId>
     <artifactId>quarkus-queryable</artifactId>
-    <version>{project-version}</version>
+    <version>3.18</version>
 </dependency>
 ----
+
+Queryable has separate release lines for Quarkus 3 and Quarkus 4:
+
+[cols="1,1,1"]
+|===
+|Quarkus |Queryable version |Tested with
+
+|3
+|`3.18` (3.x release line)
+|Quarkus `3.40.1`
+
+|4
+|`4.0.6` (4.x release line)
+|Quarkus `4.0.1`
+|===
+
+The `4.0.6` consumer tests also pass with Quarkus `3.40.1`, but use the 3.x
+release line for Quarkus 3 projects to match that compatibility stream.
 
 The extension declares its required Quarkus runtime extensions. Applications
 still need to select a JDBC driver and JSON provider.
