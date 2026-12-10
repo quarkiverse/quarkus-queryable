@@ -283,6 +283,49 @@ class QueryableResourceTest {
     }
 
     @Test
+    void supportsRangeAndListAliases() {
+        authenticated().queryParam("range.createdOn", "2026-01-10,2026-02-12")
+                .get("/api/v1/customers").then().statusCode(200)
+                .body("$", hasSize(0)).header("listSize", "0");
+        authenticated().queryParam("erange.createdOn", " 2026-01-10 , 2026-02-12 ")
+                .queryParam("pageSize", "1")
+                .get("/api/v1/customers").then().statusCode(200)
+                .body("$", hasSize(1)).header("listSize", "2");
+        authenticated().queryParam("or.range.createdOn", "2026-01-10,2026-02-12")
+                .queryParam("or.obj.name", "Mario Rossi")
+                .get("/api/v1/customers").then().statusCode(200)
+                .body("$", hasSize(1)).body("[0].externalCode", equalTo("IT-001"));
+        authenticated().queryParam("or.erange.createdOn", "2026-02-12,2026-02-12")
+                .get("/api/v1/customers").then().statusCode(200)
+                .body("$", hasSize(1)).body("[0].externalCode", equalTo("FR-002"));
+        authenticated().queryParam("or.erange.createdOn",
+                "2026-01-10,2026-01-10", "2026-02-12,2026-02-12")
+                .get("/api/v1/customers").then().statusCode(200)
+                .body("$", hasSize(2));
+        authenticated().queryParam("ne.externalCode", "IT-001")
+                .queryParam("in.countries", " IT , FR ")
+                .get("/api/v1/customers").then().statusCode(200)
+                .body("$", hasSize(1)).body("[0].externalCode", equalTo("FR-002"));
+        authenticated().queryParam("or.ne.externalCode", "IT-001")
+                .queryParam("or.in.countries", "IT")
+                .get("/api/v1/customers").then().statusCode(200)
+                .body("$", hasSize(2));
+        for (String value : new String[] { "", "2026-01-10", ",2026-02-12", "2026-01-10,",
+                "2026-01-10,2026-02-12,2026-03-01", "invalid,2026-02-12" }) {
+            authenticated().queryParam("range.createdOn", value)
+                    .get("/api/v1/customers").then().statusCode(400);
+            authenticated().queryParam("or.erange.createdOn", value)
+                    .get("/api/v1/customers").then().statusCode(400);
+        }
+        authenticated().queryParam("not.externalCode", "IT-001").queryParam("or.ne.externalCode", "FR-002")
+                .get("/api/v1/customers").then().statusCode(400);
+        authenticated().queryParam("obj.countries", "IT").queryParam("or.in.countries", "FR")
+                .get("/api/v1/customers").then().statusCode(400);
+        given().queryParam("or.ne.rating", "10").get("/api/options").then().statusCode(400);
+        given().queryParam("or.range.rating", "1,20").get("/api/options").then().statusCode(400);
+    }
+
+    @Test
     void supportsNegatedLikeAndEmptyStringChecks() {
         int alpha = createClassFilterSample("alpha", "Alpha", "2026-03-10T00:00:00Z", true);
         int beta = createClassFilterSample("beta", "bEtA", "2026-03-10T00:00:00Z", true);
@@ -327,8 +370,17 @@ class QueryableResourceTest {
                     .then().statusCode(200).body("$", hasSize(0));
             given().queryParam("gte.createdAt", "2026-03-10").queryParam("lte.createdAt", "2026-03-10")
                     .get("/api/class-filters").then().statusCode(200).body("$", hasSize(2));
+            given().queryParam("erange.createdAt", "2026-03-10,2026-03-10")
+                    .get("/api/class-filters").then().statusCode(200).body("$", hasSize(2));
+            given().queryParam("range.createdAt", "2026-03-10,2026-03-12")
+                    .get("/api/class-filters").then().statusCode(200)
+                    .body("$", hasSize(1)).body("[0].name", equalTo("next"));
             given().queryParam("not.tags", "missing").get("/api/class-filters")
                     .then().statusCode(200).body("$", hasSize(3));
+            given().queryParam("or.ne.tags", "java").queryParam("or.obj.name", "next")
+                    .get("/api/class-filters").then().statusCode(200).body("$", hasSize(1));
+            given().queryParam("range.tags", "a,z").get("/api/class-filters")
+                    .then().statusCode(400);
             given().queryParam("starts.label", "FiR").queryParam("not.label", "last")
                     .get("/api/class-filters").then().statusCode(200)
                     .body("$", hasSize(1)).body("[0].name", equalTo("early"));
@@ -627,6 +679,11 @@ class QueryableResourceTest {
         assertThat(document.getList("paths['/api/v1/customers'].get.parameters.name"), hasItem("or.from.createdOn"));
         assertThat(document.getList("paths['/api/v1/customers'].get.parameters.name"), hasItem("or.gte.createdOn"));
         assertThat(document.getList("paths['/api/v1/customers'].get.parameters.name"), hasItem("not.name"));
+        assertThat(document.getList("paths['/api/v1/customers'].get.parameters.name"), hasItem("or.ne.name"));
+        assertThat(document.getList("paths['/api/v1/customers'].get.parameters.name"), hasItem("range.createdOn"));
+        assertThat(document.getList("paths['/api/v1/customers'].get.parameters.name"), hasItem("or.erange.createdOn"));
+        assertThat(document.getList("paths['/api/v1/customers'].get.parameters.name"), hasItem("in.countries"));
+        assertThat(document.getList("paths['/api/v1/customers'].get.parameters.name"), hasItem("or.in.countries"));
         assertThat(document.getList("paths['/api/v1/customers'].get.parameters.name"), hasItem("rlike.name"));
         assertThat(document.getList("paths['/api/v1/customers'].get.parameters.name"), hasItem("or.llike.name"));
         assertThat(document.getList("paths['/api/v1/customers'].get.parameters.name"), not(hasItem("or.obj.active")));
@@ -638,6 +695,8 @@ class QueryableResourceTest {
         assertThat(document.getList("paths['/api/options'].get.parameters.name"), not(hasItem("obj.country")));
         assertThat(document.getList("paths['/api/options'].get.parameters.name"), not(hasItem("like.name")));
         assertThat(document.getList("paths['/api/options'].get.parameters.name"), not(hasItem("from.rating")));
+        assertThat(document.getList("paths['/api/options'].get.parameters.name"), not(hasItem("or.erange.rating")));
+        assertThat(document.getList("paths['/api/options'].get.parameters.name"), not(hasItem("or.ne.rating")));
         assertThat(document.getList("paths['/api/options'].get.parameters.name"), not(hasItem("or.obj.country")));
         assertThat(document.getList("paths['/api/class-filters'].get.parameters.name"), hasItem("obj.name"));
         assertThat(document.getList("paths['/api/class-filters'].get.parameters.name"), hasItem("obj.id"));
@@ -651,6 +710,7 @@ class QueryableResourceTest {
         assertThat(document.getList("paths['/api/class-filters'].get.parameters.name"), hasItem("from.createdAt"));
         assertThat(document.getList("paths['/api/class-filters'].get.parameters.name"), hasItem("or.obj.tags"));
         assertThat(document.getList("paths['/api/class-filters'].get.parameters.name"), not(hasItem("from.tags")));
+        assertThat(document.getList("paths['/api/class-filters'].get.parameters.name"), not(hasItem("range.tags")));
         assertThat(document.getList("paths['/api/class-filters'].get.parameters.name"), not(hasItem("obj.ignored")));
         assertThat(document.getList("paths['/api/class-filters'].get.parameters.name"), not(hasItem("or.obj.active")));
         assertThat(document.getList("paths['/api/inherited-filters'].get.parameters.name"), hasItem("obj.inheritedValue"));
@@ -702,7 +762,7 @@ class QueryableResourceTest {
         given().queryParam("or.like.tags", ",")
                 .get("/api/teams").then().statusCode(400);
 
-        given().contentType(ContentType.JSON)
+        String developerId = given().contentType(ContentType.JSON)
                 .body("""
                         {
                           "name":"fiorenzo",
@@ -712,7 +772,7 @@ class QueryableResourceTest {
                         }
                         """.formatted(teamId))
                 .post("/api/developers")
-                .then().statusCode(201);
+                .then().statusCode(201).extract().path("uuid");
 
         given().queryParam("like.surname", "pi")
                 .queryParam("obj.team_uuid", teamId)
@@ -721,6 +781,9 @@ class QueryableResourceTest {
                 .statusCode(200)
                 .body("$", hasSize(1))
                 .body("[0].name", equalTo("fiorenzo"));
+        given().queryParam("in.uuid", "missing," + developerId)
+                .get("/api/developers").then().statusCode(200)
+                .body("$", hasSize(1)).body("[0].uuid", equalTo(developerId));
     }
 
     private io.restassured.specification.RequestSpecification authenticated() {

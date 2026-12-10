@@ -63,7 +63,7 @@ public class QueryableEngine {
 
     private static final Logger LOG = Logger.getLogger(QueryableEngine.class);
     private static final List<String> COMPARISON_PREFIXES = List.of("from", "gt", "efrom", "gte",
-            "to", "lt", "eto", "lte");
+            "to", "lt", "eto", "lte", "range", "erange");
     private static final List<DateTimeFormatter> LEGACY_DATE_FORMATS = List.of(
             DateTimeFormatter.ISO_LOCAL_DATE_TIME,
             DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT),
@@ -253,13 +253,14 @@ public class QueryableEngine {
                     }
                     rejectOr(parameters, equality, "EXECUTE_ALWAYS cannot be used in OR");
                     rejectOr(parameters, "not." + name, "EXECUTE_ALWAYS cannot be used in OR");
+                    rejectOr(parameters, "ne." + name, "EXECUTE_ALWAYS cannot be used in OR");
                     for (String operator : COMPARISON_PREFIXES) {
                         rejectOr(parameters, operator + "." + name, "EXECUTE_ALWAYS cannot be used in OR");
                     }
                     predicates.add(cb.equal(path(root, field.getName()), fixedValue(field, equal.condition())));
                 } else {
                     addEqualOrRange(field, prefix, name, cb, root, parameters, predicates);
-                    List<String> names = new ArrayList<>(List.of(equality, "not." + name));
+                    List<String> names = new ArrayList<>(List.of(equality, "not." + name, "ne." + name));
                     if (!collection) {
                         for (String operator : COMPARISON_PREFIXES) {
                             names.add(operator + "." + name);
@@ -269,7 +270,11 @@ public class QueryableEngine {
                         addOrValues(nameToMatch, parameters, handledOrParameters, alternatives,
                                 single -> {
                                     validateOrValue(field, single.getFirst(nameToMatch), false);
-                                    addEqualOrRange(field, prefix, name, cb, root, single, alternatives);
+                                    List<Predicate> group = new ArrayList<>();
+                                    addEqualOrRange(field, prefix, name, cb, root, single, group);
+                                    if (!group.isEmpty()) {
+                                        alternatives.add(cb.and(group.toArray(Predicate[]::new)));
+                                    }
                                 });
                     }
                 }
@@ -318,12 +323,17 @@ public class QueryableEngine {
             QList list = field.getAnnotation(QList.class);
             if (list != null) {
                 String name = parameterName(list.prefix(), list.name(), field);
-                addList(field, name, cb, root, parameters, predicates);
-                addOrValues(name, parameters, handledOrParameters, alternatives,
-                        single -> {
-                            validateOrValue(field, single.getFirst(name), true);
-                            addList(field, name, cb, root, single, alternatives);
-                        });
+                String inName = parameterName("in", list.name(), field);
+                String value = name.equals(inName) ? parameters.getFirst(name)
+                        : aliasValue(parameters, name, inName);
+                addList(field, value, cb, root, predicates);
+                for (String listName : name.equals(inName) ? List.of(name) : List.of(name, inName)) {
+                    addOrValues(listName, parameters, handledOrParameters, alternatives,
+                            single -> {
+                                validateOrValue(field, single.getFirst(listName), true);
+                                addList(field, single.getFirst(listName), cb, root, alternatives);
+                            });
+                }
             }
             QLikeList likeList = field.getAnnotation(QLikeList.class);
             if (likeList != null) {
@@ -503,18 +513,21 @@ public class QueryableEngine {
         String name = alias == null || alias.isBlank() ? fieldName : alias;
         Class<?> type = field.getType();
         String equalValue = parameters.getFirst(prefix + "." + name);
-        String notValue = parameters.getFirst("not." + name);
+        String notValue = aliasValue(parameters, "not", "ne", name);
         String fromValue = aliasValue(parameters, "from", "gt", name);
         String efromValue = aliasValue(parameters, "efrom", "gte", name);
         String toValue = aliasValue(parameters, "to", "lt", name);
         String etoValue = aliasValue(parameters, "eto", "lte", name);
+        String rangeValue = parameters.getFirst("range." + name);
+        String erangeValue = parameters.getFirst("erange." + name);
 
         if (field.isAnnotationPresent(ElementCollection.class)) {
             Attribute<?, ?> attribute = root.getModel().getAttribute(fieldName);
             if (!Collection.class.isAssignableFrom(type) || !(attribute instanceof PluralAttribute<?, ?, ?> plural)) {
                 throw new IllegalStateException("@Q requires a plural element collection: " + field);
             }
-            if (fromValue != null || efromValue != null || toValue != null || etoValue != null) {
+            if (fromValue != null || efromValue != null || toValue != null || etoValue != null
+                    || rangeValue != null || erangeValue != null) {
                 throw new BadRequestException("Ranges are not supported for collection " + name);
             }
             for (boolean negate : List.of(false, true)) {
@@ -544,7 +557,8 @@ public class QueryableEngine {
         if (notValue != null) {
             predicates.add(cb.notEqual(path(root, fieldName), convertQueryValue(type, notValue, false)));
         }
-        if (fromValue != null || efromValue != null || toValue != null || etoValue != null) {
+        if (fromValue != null || efromValue != null || toValue != null || etoValue != null
+                || rangeValue != null || erangeValue != null) {
             if (!Comparable.class.isAssignableFrom(type)
                     && !type.isPrimitive()
                     && !type.equals(LocalDate.class)
@@ -567,11 +581,30 @@ public class QueryableEngine {
         if (etoValue != null) {
             predicates.add(cb.lessThanOrEqualTo(path(root, fieldName), (Comparable) convertQueryValue(type, etoValue, true)));
         }
+        for (boolean inclusive : List.of(false, true)) {
+            String value = inclusive ? erangeValue : rangeValue;
+            if (value == null) {
+                continue;
+            }
+            String[] bounds = value.split(",", -1);
+            if (bounds.length != 2 || bounds[0].isBlank() || bounds[1].isBlank()) {
+                throw new BadRequestException("Expected two comma-separated bounds for "
+                        + (inclusive ? "erange." : "range.") + name);
+            }
+            Comparable lower = (Comparable) convertQueryValue(type, bounds[0].trim(), !inclusive);
+            Comparable upper = (Comparable) convertQueryValue(type, bounds[1].trim(), inclusive);
+            predicates.add(inclusive ? cb.greaterThanOrEqualTo(path(root, fieldName), lower)
+                    : cb.greaterThan(path(root, fieldName), lower));
+            predicates.add(inclusive ? cb.lessThanOrEqualTo(path(root, fieldName), upper)
+                    : cb.lessThan(path(root, fieldName), upper));
+        }
     }
 
     private static String aliasValue(MultivaluedMap<String, String> parameters, String first, String second, String name) {
-        String firstName = first + "." + name;
-        String secondName = second + "." + name;
+        return aliasValue(parameters, first + "." + name, second + "." + name);
+    }
+
+    private static String aliasValue(MultivaluedMap<String, String> parameters, String firstName, String secondName) {
         boolean hasFirst = parameters.containsKey(firstName) || parameters.containsKey("or." + firstName);
         boolean hasSecond = parameters.containsKey(secondName) || parameters.containsKey("or." + secondName);
         if (hasFirst && hasSecond) {
@@ -621,9 +654,8 @@ public class QueryableEngine {
         }
     }
 
-    private <T> void addList(Field field, String parameterName, CriteriaBuilder cb, Root<T> root,
-            MultivaluedMap<String, String> parameters, List<Predicate> predicates) {
-        String value = parameters.getFirst(parameterName);
+    private <T> void addList(Field field, String value, CriteriaBuilder cb, Root<T> root,
+            List<Predicate> predicates) {
         if (value == null) {
             return;
         }

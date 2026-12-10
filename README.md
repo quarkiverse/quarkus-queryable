@@ -53,7 +53,14 @@ GET /api/developers?rlike.surname=pi
 GET /api/developers?llike.surname=zza
 GET /api/developers?gte.experienceYears=3&lt.experienceYears=10
 GET /api/developers?obj.team_uuid=<uuid>
+GET /api/developers?obj.id=1,2,3
+GET /api/developers?in.id=1,2,3
 ```
+
+`@QList` matches any comma-separated value using `IN`. The last two
+requests are equivalent; the `in.` alias is available in 4.0.7-SNAPSHOT and
+3.19-SNAPSHOT, while earlier releases use `obj.`. See [list filters](docs/modules/ROOT/pages/filters.adoc#list-filters)
+for custom names, prefixes and OR examples.
 
 The other REST Data operations remain available, including:
 
