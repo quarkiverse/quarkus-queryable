@@ -1,7 +1,5 @@
-# 4.0.6 release notes
+# 4.0.7 release notes
 
-- Contribute Hibernate filters programmatically from custom resources and
-  `QueryableFilter` beans, including collection-valued parameters.
-- Apply contributed filters to both the results and filtered count while
-  preserving Queryable filters, ordering and pagination.
-- Group internal Hibernate filter implementation classes in a dedicated package.
+- Add `range` and `erange` filters for exclusive and inclusive bounds.
+- Add `ne` as an alias for `not` and `in` as an alias for `@QList` filters.
+- Update the Quarkus 4 baseline to 4.0.2.
