@@ -329,6 +329,23 @@ its start. For example, `efrom.createdAt=2026-03-10&eto.createdAt=2026-03-10`
 includes the entire UTC day. Equality on a date without a time uses the start
 of the UTC day.
 
+[source,java]
+----
+@Temporal(TemporalType.TIMESTAMP)
+@Q
+public Date createdAt;
+----
+
+[source,text]
+----
+GET /assets?erange.createdAt=2026-01-01,2026-12-31
+GET /assets?range.createdAt=2026-01-01T00:00:00Z,2027-01-01T00:00:00Z
+----
+
+The first request includes both UTC calendar days and everything between
+them. The second excludes the two exact instants. With date-only values,
+`range` excludes both entire UTC boundary days.
+
 An ISO date-time with a UTC offset (such as `2026-03-10T12:30:00+02:00`) is
 compared as an exact instant; ISO local date-times and the legacy formats
 `yyyy-MM-dd HH:mm[:ss]`, `dd/MM/yyyy HH:mm[:ss]` and
