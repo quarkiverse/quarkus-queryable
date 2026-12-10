@@ -133,7 +133,7 @@ the third converts each value to an integer before comparing it. Whitespace
 around values is trimmed and empty entries are ignored. If the parameter is
 absent, it adds no filter.
 
-The `in.` alias is available in 4.0.7-SNAPSHOT and 3.19-SNAPSHOT; earlier
+The `in.` alias is available since 4.0.7 and 3.19; earlier
 releases use `obj.`.
 Use only one name for the same list filter in a request, including its `or.`
 parameters: combining `obj.uuid` and `in.uuid` returns HTTP 400.
@@ -258,6 +258,68 @@ Class-level `@Q` exposes all supported persistent fields, potentially including
 identifiers and sensitive fields. Use field-level annotations instead when
 only selected fields should be searchable. Query filters are not authorization.
 
+== Ordering results
+
+Use `@QOrderBy` on the entity to set the default order of collection results.
+List Java entity field names, optionally followed by `asc` or `desc`; separate
+multiple fields with commas:
+
+[source,java]
+----
+@Entity
+@QRs("/api/developers")
+@QOrderBy("surname asc,name asc")
+public class Developer extends PanacheEntity {
+    public String name;
+    public String surname;
+}
+----
+
+The default sorts by surname, then by name when surnames are equal. `asc` is
+the default direction and may be omitted. Specify a unique tie-breaker, such
+as `id`, when stable pagination is important.
+
+The `orderBy` query parameter replaces the entire default order for that
+request; it does not append to it:
+
+[source,text]
+----
+GET /api/developers?orderBy=name%20desc
+GET /api/developers?orderBy=surname%20asc,name%20desc
+GET /api/developers?like.name=ana&orderBy=surname%20asc,id%20asc&pageSize=10
+----
+
+URL-encode spaces as `%20`. Ordering applies to the filtered collection before
+pagination, not to the total in `listSize`. A missing or blank `orderBy` uses
+the annotation; without either, no default order is specified.
+
+== `LocalDate` and `LocalDateTime` ranges
+
+`@Q` also supports range comparisons on `LocalDate` and `LocalDateTime`.
+`LocalDate` uses ISO dates (`yyyy-MM-dd`); `LocalDateTime` uses ISO local
+date-times with a `T`, without an offset or time zone.
+
+[source,java]
+----
+@Q
+public LocalDate createdOn;
+
+@Q
+public LocalDateTime createdAt;
+----
+
+[source,text]
+----
+GET /assets?erange.createdOn=2026-01-01,2026-12-31
+GET /assets?range.createdAt=2026-01-01T00:00:00,2027-01-01T00:00:00
+----
+
+`range` excludes both supplied values; `erange` includes them. The same
+rules apply to separate `from`/`to` and `efrom`/`eto` parameters.
+`LocalDateTime` requires a time component: date-only values and timestamps
+with offsets are invalid. Unlike `java.util.Date`, neither type expands a
+date-only input to UTC day boundaries.
+
 == `java.util.Date` ranges
 
 `@Q` supports `java.util.Date` for equality and ranges. A date without a
@@ -266,6 +328,23 @@ includes its end, `from`/`gt` starts after its end, and `to`/`lt` ends before
 its start. For example, `efrom.createdAt=2026-03-10&eto.createdAt=2026-03-10`
 includes the entire UTC day. Equality on a date without a time uses the start
 of the UTC day.
+
+[source,java]
+----
+@Temporal(TemporalType.TIMESTAMP)
+@Q
+public Date createdAt;
+----
+
+[source,text]
+----
+GET /assets?erange.createdAt=2026-01-01,2026-12-31
+GET /assets?range.createdAt=2026-01-01T00:00:00Z,2027-01-01T00:00:00Z
+----
+
+The first request includes both UTC calendar days and everything between
+them. The second excludes the two exact instants. With date-only values,
+`range` excludes both entire UTC boundary days.
 
 An ISO date-time with a UTC offset (such as `2026-03-10T12:30:00+02:00`) is
 compared as an exact instant; ISO local date-times and the legacy formats
@@ -322,7 +401,26 @@ public OperationType operationType;
 
 @QLike(condition = "ACME", options = QOption.EXECUTE_ALWAYS)
 public String customerName;
+
+@Q(condition = "2026-01-01", options = QOption.EXECUTE_ALWAYS)
+public LocalDate createdOn;
 ----
+
+For an `/operations` collection exposing these fields, for example:
+
+[source,text]
+----
+GET /operations
+GET /operations?obj.operationType=OTHER
+GET /operations?erange.createdOn=2026-01-01,2026-12-31
+GET /operations?like.customerName=other
+----
+
+All four requests use the same fixed conditions: `operationType` equals
+`BLANK_DELIVERY`, `customerName` contains `ACME` ignoring case, and
+`createdOn` equals `2026-01-01`. The supplied parameters do not override or
+add to those fixed conditions; in particular, `erange.createdOn` is ignored.
+Other independently configured filters may still be combined with them.
 
 An empty or invalid fixed condition is a configuration error. A `condition`
 without `EXECUTE_ALWAYS` is also rejected. Fixed predicates apply to the
@@ -343,8 +441,16 @@ public class Contract extends PanacheEntityBase {
 }
 ----
 
-`GET /contracts?only.current` activates the filter; the query parameter's
-value is ignored. Omit `filterParam` and define only one `@QFilter` mapping for
+[source,text]
+----
+GET /contracts
+GET /contracts?only.current
+GET /contracts?only.current=false
+----
+
+The first request does not activate this Hibernate filter; the other two do,
+even when the value is `false`, because only parameter presence matters.
+Omit `filterParam` and define only one `@QFilter` mapping for
 that filter. Hibernate filter parameters must either be absent or have a
 Hibernate resolver; otherwise the configuration is rejected. Without the REST
 parameter, Queryable does not activate the filter.
