@@ -401,7 +401,26 @@ public OperationType operationType;
 
 @QLike(condition = "ACME", options = QOption.EXECUTE_ALWAYS)
 public String customerName;
+
+@Q(condition = "2026-01-01", options = QOption.EXECUTE_ALWAYS)
+public LocalDate createdOn;
 ----
+
+For an `/operations` collection exposing these fields, for example:
+
+[source,text]
+----
+GET /operations
+GET /operations?obj.operationType=OTHER
+GET /operations?erange.createdOn=2026-01-01,2026-12-31
+GET /operations?like.customerName=other
+----
+
+All four requests use the same fixed conditions: `operationType` equals
+`BLANK_DELIVERY`, `customerName` contains `ACME` ignoring case, and
+`createdOn` equals `2026-01-01`. The supplied parameters do not override or
+add to those fixed conditions; in particular, `erange.createdOn` is ignored.
+Other independently configured filters may still be combined with them.
 
 An empty or invalid fixed condition is a configuration error. A `condition`
 without `EXECUTE_ALWAYS` is also rejected. Fixed predicates apply to the
@@ -422,8 +441,16 @@ public class Contract extends PanacheEntityBase {
 }
 ----
 
-`GET /contracts?only.current` activates the filter; the query parameter's
-value is ignored. Omit `filterParam` and define only one `@QFilter` mapping for
+[source,text]
+----
+GET /contracts
+GET /contracts?only.current
+GET /contracts?only.current=false
+----
+
+The first request does not activate this Hibernate filter; the other two do,
+even when the value is `false`, because only parameter presence matters.
+Omit `filterParam` and define only one `@QFilter` mapping for
 that filter. Hibernate filter parameters must either be absent or have a
 Hibernate resolver; otherwise the configuration is rejected. Without the REST
 parameter, Queryable does not activate the filter.
