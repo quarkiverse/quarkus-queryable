@@ -12,6 +12,16 @@
     <dependencies>
         <dependency>
             <groupId>io.quarkiverse.queryable</groupId>
+            <artifactId>quarkus-queryable-integration-tests-model-a</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkiverse.queryable</groupId>
+            <artifactId>quarkus-queryable-integration-tests-model-b</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkiverse.queryable</groupId>
             <artifactId>quarkus-queryable</artifactId>
             <version>${project.version}</version>
         </dependency>

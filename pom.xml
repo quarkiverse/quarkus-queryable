@@ -215,6 +215,8 @@
                 </property>
             </activation>
             <modules>
+                <module>integration-tests-model-a</module>
+                <module>integration-tests-model-b</module>
                 <module>integration-tests</module>
             </modules>
         </profile>
