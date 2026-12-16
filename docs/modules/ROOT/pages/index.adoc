@@ -39,6 +39,35 @@ release line for Quarkus 3 projects to match that compatibility stream.
 The extension declares its required Quarkus runtime extensions. Applications
 still need to select a JDBC driver and JSON provider.
 
+== Multimodule applications
+
+Entities can reside in different Maven modules. The Quarkus application must
+depend on the entity modules, and each module must be visible to Quarkus
+indexing and Hibernate ORM. Queryable discovers `@QRs` through the combined
+Quarkus index; a module that is not indexed may not have its resources generated.
+
+For example, to index two dependencies without a Jandex index, configure the
+application:
+
+[source,properties]
+----
+quarkus.index-dependency.catalog.group-id=org.acme
+quarkus.index-dependency.catalog.artifact-id=catalog-model
+quarkus.index-dependency.billing.group-id=org.acme
+quarkus.index-dependency.billing.artifact-id=billing-model
+----
+
+The entity modules need the Queryable dependency to compile annotations such as
+`@QRs` and `@QLike`. Each `@QRs` path must be unique across the application.
+If `quarkus.hibernate-orm.packages` is configured, include the entity packages
+from all modules in the appropriate persistence unit.
+
+The repository's JVM consumer test verifies entity creation, retrieval,
+filtered collections and counts for an application entity and entities in two
+separately indexed Maven modules. It passes with Queryable 3.19 on Quarkus
+3.40.1 and Queryable 4.0.7 on Quarkus 4.0.2, using H2. This does not establish
+native-mode or other database compatibility for this layout.
+
 == Minimal example
 
 [source,java]

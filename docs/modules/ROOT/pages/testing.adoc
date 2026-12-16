@@ -8,6 +8,23 @@ The repository uses three validation layers.
 REST endpoints, filters, CDI hooks, OpenAPI, security and post-commit side
 effects.
 
+The multimodule test also exercises an application entity and entities from two
+indexed Maven dependencies. To run it independently:
+
+[source,shell]
+----
+mvn -pl deployment,integration-tests -am -Dtest=QueryableMultimoduleTest -Dsurefire.failIfNoSpecifiedTests=false test
+----
+
+The standalone multimodule consumer runs the same test against released
+artifacts from both release lines:
+
+[source,shell]
+----
+mvn -f multimodule-consumer-tests/pom.xml -Dqueryable.version=3.19 -Dquarkus.version=3.40.1 clean test
+mvn -f multimodule-consumer-tests/pom.xml -Dqueryable.version=4.0.7 -Dquarkus.version=4.0.2 clean test
+----
+
 [source,shell]
 ----
 mvn clean install
