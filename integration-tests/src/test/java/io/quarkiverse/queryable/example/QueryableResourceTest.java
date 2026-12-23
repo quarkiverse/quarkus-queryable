@@ -4,11 +4,13 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -82,6 +84,30 @@ class QueryableResourceTest {
                 .then()
                 .statusCode(200)
                 .body("$", hasSize(1));
+    }
+
+    @Test
+    void projectsRequestedPersistentPropertiesForCollectionResults() {
+        Map<String, Object> projected = authenticated()
+                .queryParam("fields", "name, externalCode")
+                .queryParam("like.name", "mario rossi")
+                .get("/api/v1/customers")
+                .then()
+                .statusCode(200)
+                .body("$", hasSize(1))
+                .header("listSize", "1")
+                .extract()
+                .path("[0]");
+
+        assertThat(projected.size(), equalTo(2));
+        assertThat(projected, hasKey("name"));
+        assertThat(projected, hasKey("externalCode"));
+        assertThat(projected, not(hasKey("id")));
+
+        authenticated().queryParam("fields", "name,unknown")
+                .get("/api/v1/customers").then().statusCode(400);
+        authenticated().queryParam("fields", "name,,externalCode")
+                .get("/api/v1/customers").then().statusCode(400);
     }
 
     @Test

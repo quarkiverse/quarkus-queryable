@@ -55,12 +55,18 @@ GET /api/developers?gte.experienceYears=3&lt.experienceYears=10
 GET /api/developers?obj.team_uuid=<uuid>
 GET /api/developers?obj.id=1,2,3
 GET /api/developers?in.id=1,2,3
+GET /api/developers?fields=surname,experienceYears
 ```
 
 `@QList` matches any comma-separated value using `IN`. The last two
-requests are equivalent; the `in.` alias is available in 4.0.7-SNAPSHOT and
-3.19-SNAPSHOT, while earlier releases use `obj.`. See [list filters](docs/modules/ROOT/pages/filters.adoc#list-filters)
+requests are equivalent; the `in.` alias is available since 4.0.7 and
+3.19, while earlier releases use `obj.`. See [list filters](docs/modules/ROOT/pages/filters.adoc#list-filters)
 for custom names, prefixes and OR examples.
+
+Use `fields` to return only selected persistent properties from each collection
+result, for example `?fields=surname,experienceYears`. Unknown or empty property
+names return HTTP 400; the full entity is returned when `fields` is omitted.
+Projection does not change filtering, ordering, pagination or `listSize`.
 
 The other REST Data operations remain available, including:
 
@@ -78,10 +84,10 @@ Queryable has separate release lines for Quarkus 3 and Quarkus 4:
 
 | Quarkus | Queryable version | Tested with |
 | --- | --- | --- |
-| 3 | `3.18` (3.x release line) | Quarkus `3.40.1` |
-| 4 | `4.0.6` (4.x release line) | Quarkus `4.0.1` |
+| 3 | `3.19` (3.x release line) | Quarkus `3.40.1` |
+| 4 | `4.0.7` (4.x release line) | Quarkus `4.0.2` |
 
-The `4.0.6` consumer tests also pass with Quarkus `3.40.1`, but use the 3.x
+The `4.0.7` consumer tests also pass with Quarkus `3.40.1`, but use the 3.x
 release line for Quarkus 3 projects to match that compatibility stream.
 
 ### Quarkus CLI
@@ -102,7 +108,7 @@ quarkus create app my-app -x=io.quarkiverse.queryable:quarkus-queryable
 <dependency>
     <groupId>io.quarkiverse.queryable</groupId>
     <artifactId>quarkus-queryable</artifactId>
-    <version>3.18</version>
+    <version>3.19</version>
 </dependency>
 ```
 
@@ -122,7 +128,7 @@ Applications must also include a JDBC driver and a JSON extension, for example:
 ### Gradle
 
 ```groovy
-implementation 'io.quarkiverse.queryable:quarkus-queryable:3.18'
+implementation 'io.quarkiverse.queryable:quarkus-queryable:3.19'
 ```
 
 ## Documentation
@@ -138,6 +144,7 @@ implementation 'io.quarkiverse.queryable:quarkus-queryable:3.18'
 ## Features
 
 - Annotation-driven filters, sorting and logical deletion.
+- Collection projections using the `fields` query parameter.
 - Equality, inequality and inclusive or exclusive range filters with `@Q`.
 - Case-insensitive substring, negated substring, starts-with and ends-with filters.
 - Empty and non-empty string checks with `@QLike`.
