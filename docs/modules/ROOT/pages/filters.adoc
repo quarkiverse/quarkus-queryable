@@ -458,6 +458,23 @@ parameter, Queryable does not activate the filter.
 Other `QOption` combinations are not supported. The `options` attributes on
 `@QList`, `@QLikeList`, `@QNil` and `@QNotNil` are currently ignored.
 
+== Projecting collection results
+
+Use the `fields` query parameter to return only selected persistent properties
+for each entity in a collection response. Separate property names with commas:
+
+[source,text]
+----
+GET /api/v1/users?fields=name,surname,age
+----
+
+The response contains a list of objects with only those properties. Projection
+does not change filtering, ordering, pagination or `listSize`. Without
+`fields`, the complete entity response is unchanged. Names must match persistent
+entity property names; empty or unknown names return HTTP 400. This parameter
+does not restrict access to properties: expose only fields that the endpoint is
+authorized to return.
+
 == Advanced filters
 
 For custom JPA Criteria predicates, see xref:custom-filters.adoc[Custom Criteria

@@ -933,6 +933,7 @@ class QueryableProcessor {
                 }
             }
         }
+        result.add("fields");
         return List.copyOf(result);
     }
 

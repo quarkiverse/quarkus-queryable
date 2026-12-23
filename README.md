@@ -55,12 +55,18 @@ GET /api/developers?gte.experienceYears=3&lt.experienceYears=10
 GET /api/developers?obj.team_uuid=<uuid>
 GET /api/developers?obj.id=1,2,3
 GET /api/developers?in.id=1,2,3
+GET /api/developers?fields=surname,experienceYears
 ```
 
 `@QList` matches any comma-separated value using `IN`. The last two
 requests are equivalent; the `in.` alias is available since 4.0.7 and
 3.19, while earlier releases use `obj.`. See [list filters](docs/modules/ROOT/pages/filters.adoc#list-filters)
 for custom names, prefixes and OR examples.
+
+Use `fields` to return only selected persistent properties from each collection
+result, for example `?fields=surname,experienceYears`. Unknown or empty property
+names return HTTP 400; the full entity is returned when `fields` is omitted.
+Projection does not change filtering, ordering, pagination or `listSize`.
 
 The other REST Data operations remain available, including:
 
@@ -138,6 +144,7 @@ implementation 'io.quarkiverse.queryable:quarkus-queryable:3.19'
 ## Features
 
 - Annotation-driven filters, sorting and logical deletion.
+- Collection projections using the `fields` query parameter.
 - Equality, inequality and inclusive or exclusive range filters with `@Q`.
 - Case-insensitive substring, negated substring, starts-with and ends-with filters.
 - Empty and non-empty string checks with `@QLike`.
