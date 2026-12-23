@@ -4,7 +4,7 @@
     <parent>
         <groupId>io.quarkiverse.queryable</groupId>
         <artifactId>quarkus-queryable-parent</artifactId>
-        <version>4.0.8-SNAPSHOT</version>
+        <version>4.0.8</version>
     </parent>
     <artifactId>quarkus-queryable-integration-tests-model-a</artifactId>
     <name>Quarkus Queryable - Integration test model A</name>
