@@ -10,3 +10,9 @@ insert into OptionSample(id, country, name, rating, enabled, state, archived) va
 insert into OptionSample(id, country, name, rating, enabled, state, archived) values (6, 'IT', 'Alice', 10, false, 'OPEN', false);
 insert into OptionSample(id, country, name, rating, enabled, state, archived) values (7, 'IT', 'Alice', 10, true, 'CLOSED', false);
 alter sequence OptionSample_SEQ restart with 100;
+insert into journals(id, name) values (1, 'Cash');
+insert into journals(id, name) values (2, 'Bank');
+insert into journals(id, name) values (3, 'Empty');
+insert into ledger_entries(id, journal_id, amount) values (1, 1, 10.00);
+insert into ledger_entries(id, journal_id, amount) values (2, 1, 5.50);
+insert into ledger_entries(id, journal_id, amount) values (3, 2, 100.00);

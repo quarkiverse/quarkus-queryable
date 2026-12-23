@@ -47,3 +47,5 @@ for values and do not treat an optional query filter as authorization.
 For parameterless Hibernate filters, see the query options in
 xref:filters.adoc[Query filters].
 For custom JPA Criteria predicates, see xref:custom-filters.adoc[Custom Criteria filters].
+For entities mapped with Hibernate `@Subselect`, see
+xref:subselect-entities.adoc[Hibernate Subselect entities].

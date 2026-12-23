@@ -6,7 +6,7 @@ The repository uses three validation layers.
 
 `integration-tests` is a complete Quarkus application that validates entities,
 REST endpoints, filters, CDI hooks, OpenAPI, security and post-commit side
-effects.
+effects. `QueryableSubselectTest` covers Hibernate `@Subselect` entities.
 
 The multimodule test also exercises an application entity and entities from two
 indexed Maven dependencies. To run it independently:

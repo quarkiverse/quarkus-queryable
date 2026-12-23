@@ -135,5 +135,6 @@ override individual CRUD operations and add custom routes.
 
 See xref:filters.adoc[Query filters], xref:custom-filters.adoc[Custom Criteria
 filters], xref:hibernate-filters.adoc[Hibernate filters and SQL subqueries],
+xref:subselect-entities.adoc[Hibernate Subselect entities],
 xref:lifecycle.adoc[REST lifecycle], xref:custom-resources.adoc[Custom REST
 resources] and xref:security.adoc[Security].

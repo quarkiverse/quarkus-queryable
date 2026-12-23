@@ -101,6 +101,48 @@ See the [QueryableResource chapter](docs/modules/ROOT/pages/custom-resources.ado
 for every CRUD override, lifecycle callbacks, multipart uploads, related
 entities, direct route overrides, OpenAPI and security.
 
+### Hibernate `@Subselect` entities
+
+Queryable annotations also apply to Hibernate entities mapped with
+`@Subselect`. Collection filters, `GET /{id}` and `/count` query the mapped
+properties of the subquery. Keep the mapping `@Immutable` and reject writes
+with a `QueryableResource`, because `@QRs` still generates `POST`, `PUT` and
+`DELETE`.
+
+```java
+@Entity
+@Immutable
+@Subselect("""
+    select j.id as journal_id, j.name as name, sum(e.amount) as balance
+    from journals j join ledger_entries e on e.journal_id = j.id
+    group by j.id, j.name""")
+@Synchronize({"journals", "ledger_entries"})
+@QOrderBy("name asc")
+public class JournalBalance extends PanacheEntityBase {
+
+    @Id
+    @Column(name = "journal_id")
+    @QList
+    public Long journalId;
+
+    @QLike
+    public String name;
+
+    @Q
+    public BigDecimal balance;
+}
+```
+
+```text
+GET /api/journal-balances?like.name=cas
+GET /api/journal-balances?efrom.balance=20
+GET /api/journal-balances?in.journalId=1,2
+GET /api/journal-balances?fields=name,balance
+```
+
+See [Hibernate Subselect entities](docs/modules/ROOT/pages/subselect-entities.adoc)
+for column aliases, `@Synchronize` and the read-only resource.
+
 ## Installation
 
 Queryable has separate release lines for Quarkus 3 and Quarkus 4:
@@ -168,6 +210,7 @@ For Quarkus 3, use version `3.19`.
 - [Query filters](docs/modules/ROOT/pages/filters.adoc)
 - [Custom Criteria filters](docs/modules/ROOT/pages/custom-filters.adoc)
 - [Hibernate filters and SQL subqueries](docs/modules/ROOT/pages/hibernate-filters.adoc)
+- [Hibernate Subselect entities](docs/modules/ROOT/pages/subselect-entities.adoc)
 - [REST lifecycle](docs/modules/ROOT/pages/lifecycle.adoc)
 - [QueryableResource](docs/modules/ROOT/pages/custom-resources.adoc)
 - [Security](docs/modules/ROOT/pages/security.adoc)
@@ -181,6 +224,7 @@ For Quarkus 3, use version `3.19`.
 - Case-insensitive substring, negated substring, starts-with and ends-with filters.
 - Empty and non-empty string checks with `@QLike`.
 - Hibernate filter integration with `@QFilter`.
+- Queryable collections over Hibernate `@Subselect` entities.
 - Custom filters through `QueryableFilter<T>` and the Criteria API.
 - REST lifecycle callbacks through `QueryableRsListener<T>`.
 - CRUD overrides and custom routes through `QueryableResource<T, ID>`.

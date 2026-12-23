@@ -1,0 +1,89 @@
+= Hibernate `@Subselect` entities
+
+Queryable annotations work on Hibernate entities mapped with `@Subselect`.
+Hibernate treats the subquery as the entity's table, and Queryable builds
+Criteria predicates against the mapped properties in the same way as for a
+regular table.
+
+Use this mapping for read models such as aggregated balances. Keep the
+underlying writable entities on their own tables.
+
+[source,java]
+----
+@Entity
+@Immutable
+@Subselect("""
+    select j.id as journal_id, j.name as name, sum(e.amount) as balance
+    from journals j join ledger_entries e on e.journal_id = j.id
+    group by j.id, j.name""")
+@Synchronize({"journals", "ledger_entries"})
+@QOrderBy("name asc")
+public class JournalBalance extends PanacheEntityBase {
+
+    @Id
+    @Column(name = "journal_id")
+    @QList
+    public Long journalId;
+
+    @QLike
+    public String name;
+
+    @Q
+    public BigDecimal balance;
+}
+----
+
+Map every selected column to an entity property. Subquery aliases must match
+Hibernate's physical column names; with Quarkus default naming, `journalId`
+maps to `journal_id`. Use the real table names in the SQL and in
+`@Synchronize`. Declare an `@Id` that uniquely identifies each subquery row.
+
+The generated collection endpoint then accepts the usual Queryable parameters:
+
+[source,text]
+----
+GET /api/journal-balances?like.name=cas
+GET /api/journal-balances?efrom.balance=20
+GET /api/journal-balances?in.journalId=1,2
+GET /api/journal-balances?fields=name,balance
+GET /api/journal-balances/1
+GET /api/journal-balances/count
+----
+
+`@QRs` still generates `POST`, `PUT` and `DELETE`. Those operations persist
+through Hibernate and fail for an `@Immutable` `@Subselect` mapping unless
+custom SQL is provided. Expose the entity through a
+`QueryableResource<JournalBalance, Long>` and reject writes:
+
+[source,java]
+----
+@QRs("/api/journal-balances")
+public class JournalBalanceResource
+        implements QueryableResource<JournalBalance, Long> {
+
+    @Override
+    public Response create(JournalBalance entity,
+            QueryableContext<JournalBalance, Long> context) {
+        return Response.status(Response.Status.METHOD_NOT_ALLOWED).build();
+    }
+
+    @Override
+    public Response update(Long id, JournalBalance entity,
+            QueryableContext<JournalBalance, Long> context) {
+        return Response.status(Response.Status.METHOD_NOT_ALLOWED).build();
+    }
+
+    @Override
+    public Response delete(Long id,
+            QueryableContext<JournalBalance, Long> context) {
+        return Response.status(Response.Status.METHOD_NOT_ALLOWED).build();
+    }
+}
+----
+
+Collection filters, `GET /{id}` and `/count` remain available. See
+xref:custom-resources.adoc[QueryableResource] for CRUD overrides.
+
+The repository integration test `QueryableSubselectTest` loads journals and
+ledger entries, then verifies filtered collections, projections, retrieval
+and count against `JournalBalance`.

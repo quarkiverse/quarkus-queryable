@@ -2,6 +2,7 @@
 * xref:filters.adoc[Query filters]
 * xref:custom-filters.adoc[Custom Criteria filters]
 * xref:hibernate-filters.adoc[Hibernate filters and SQL subqueries]
+* xref:subselect-entities.adoc[Hibernate Subselect entities]
 * xref:lifecycle.adoc[REST lifecycle]
 * xref:custom-resources.adoc[QueryableResource]
 * xref:security.adoc[Security]

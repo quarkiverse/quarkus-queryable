@@ -1,3 +1,7 @@
+# 4.0.9 release notes
+
+- Document Queryable collections over Hibernate `@Subselect` entities.
+
 # 4.0.8 release notes
 
 - Add collection projections with the `fields` query parameter.
