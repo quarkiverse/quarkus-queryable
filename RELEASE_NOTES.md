@@ -1,3 +1,7 @@
+# 4.0.8 release notes
+
+- Add collection projections with the `fields` query parameter.
+
 # 4.0.7 release notes
 
 - Add `range` and `erange` filters for exclusive and inclusive bounds.
