@@ -16,7 +16,7 @@ import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 @Entity
 @Table(name = "developers")
 @QRs("/api/developers")
-@QOrderBy("surname asc")
+@QOrderBy("surname asc,name asc")
 public class Developer extends PanacheEntityBase {
 
     @UuidGenerator

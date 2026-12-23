@@ -81,9 +81,14 @@ GET /api/developers?obj.active=false
 
 `@QList` matches a field against any value in a comma-separated list. The
 `obj.uuid` and `in.uuid` examples are equivalent to an `IN` comparison for
-the two identifiers. The `in.` alias is available since 4.0.7 and
-3.19; earlier releases use `obj.`. See xref:filters.adoc#list-filters[List filters] for
+the two identifiers. The `in.` alias is available since 4.0.7 and 3.19;
+earlier releases use `obj.`. See xref:filters.adoc#list-filters[List filters] for
 custom names, prefixes and OR examples.
+
+`@QOrderBy("surname asc")` sets the default collection ordering. A request
+can replace it with `?orderBy=name%20desc`; see
+xref:filters.adoc#_ordering_results[Ordering results] for multiple fields and
+pagination.
 
 == Generated behavior
 

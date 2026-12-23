@@ -147,16 +147,30 @@ class QueryableAnnotationCoverageTest {
 
     @Test
     void qOrderByProvidesTheDefaultSort() {
-        String zulu = createDeveloper("coverage-order-z", "Zulu");
-        String alpha = createDeveloper("coverage-order-a", "Alpha");
+        String zulu = createDeveloper("coverage-order-b", "Zulu");
+        String alphaLast = createDeveloper("coverage-order-z", "Alpha");
+        String alphaFirst = createDeveloper("coverage-order-a", "Alpha");
         try {
             given().queryParam("like.name", "coverage-order")
                     .get("/api/developers").then().statusCode(200)
-                    .body("$", hasSize(2))
+                    .body("$", hasSize(3))
                     .body("[0].surname", equalTo("Alpha"))
-                    .body("[1].surname", equalTo("Zulu"));
+                    .body("[0].name", equalTo("coverage-order-a"))
+                    .body("[1].surname", equalTo("Alpha"))
+                    .body("[1].name", equalTo("coverage-order-z"))
+                    .body("[2].surname", equalTo("Zulu"));
+            given().queryParam("like.name", "coverage-order")
+                    .queryParam("startRow", "1").queryParam("pageSize", "1")
+                    .get("/api/developers").then().statusCode(200)
+                    .body("$", hasSize(1)).body("[0].name", equalTo("coverage-order-z"))
+                    .header("listSize", "3");
+            given().queryParam("like.name", "coverage-order")
+                    .queryParam("orderBy", "name desc")
+                    .get("/api/developers").then().statusCode(200)
+                    .body("name", equalTo(java.util.List.of("coverage-order-z", "coverage-order-b", "coverage-order-a")));
         } finally {
-            given().delete("/api/developers/" + alpha).then().statusCode(204);
+            given().delete("/api/developers/" + alphaFirst).then().statusCode(204);
+            given().delete("/api/developers/" + alphaLast).then().statusCode(204);
             given().delete("/api/developers/" + zulu).then().statusCode(204);
         }
     }
