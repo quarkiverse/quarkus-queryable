@@ -293,6 +293,23 @@ URL-encode spaces as `%20`. Ordering applies to the filtered collection before
 pagination, not to the total in `listSize`. A missing or blank `orderBy` uses
 the annotation; without either, no default order is specified.
 
+== Projecting collection results
+
+Use the `fields` query parameter to return only selected persistent properties
+for each entity in a collection response. Separate property names with commas:
+
+[source,text]
+----
+GET /api/v1/users?fields=name,surname,age
+----
+
+The response contains a list of objects with only those properties. Projection
+does not change filtering, ordering, pagination or `listSize`. Without
+`fields`, the complete entity response is unchanged. Names must match persistent
+entity property names; empty or unknown names return HTTP 400. This parameter
+does not restrict access to properties: expose only fields that the endpoint is
+authorized to return.
+
 == `LocalDate` and `LocalDateTime` ranges
 
 `@Q` also supports range comparisons on `LocalDate` and `LocalDateTime`.

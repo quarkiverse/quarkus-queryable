@@ -22,8 +22,11 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -94,6 +97,7 @@ public class QueryableEngine {
         MultivaluedMap<String, String> parameters = uriInfo.getQueryParameters();
         int startRow = integer(parameters, "startRow", 0);
         int pageSize = integer(parameters, "pageSize", 10);
+        List<Attribute<? super T, ?>> projection = projection(entityType, parameters.getFirst("fields"));
         long total;
         List<T> result;
         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
@@ -128,12 +132,66 @@ public class QueryableEngine {
         }
         dispatchBefore(entityType, QueryableOperation.LIST, null, null);
         dispatchAfter(entityType, QueryableOperation.LIST, result);
-        return Response.ok(result)
+        Object response = projection == null ? result : project(result, projection);
+        return Response.ok(response)
                 .header("startRow", startRow)
                 .header("pageSize", pageSize)
                 .header("listSize", total)
                 .header("Access-Control-Expose-Headers", "startRow, pageSize, listSize")
                 .build();
+    }
+
+    private <T> List<Attribute<? super T, ?>> projection(Class<T> entityType, String fields) {
+        if (fields == null) {
+            return null;
+        }
+
+        Set<String> names = new LinkedHashSet<>();
+        for (String field : fields.split(",", -1)) {
+            String name = field.trim();
+            if (name.isEmpty()) {
+                throw new BadRequestException("fields must contain comma-separated entity property names");
+            }
+            names.add(name);
+        }
+
+        var attributes = entityManager.getMetamodel().entity(entityType).getAttributes();
+        List<Attribute<? super T, ?>> projection = new ArrayList<>();
+        for (String name : names) {
+            Attribute<? super T, ?> attribute = attributes.stream()
+                    .filter(candidate -> candidate.getName().equals(name))
+                    .findFirst()
+                    .orElseThrow(() -> new BadRequestException("Unknown projected property: " + name));
+            projection.add(attribute);
+        }
+        return projection;
+    }
+
+    private <T> List<Object> project(List<T> entities, List<Attribute<? super T, ?>> projection) {
+        List<Object> result = new ArrayList<>(entities.size());
+        for (T entity : entities) {
+            Map<String, Object> values = new LinkedHashMap<>();
+            for (Attribute<? super T, ?> attribute : projection) {
+                var member = attribute.getJavaMember();
+                try {
+                    if (member instanceof Field field) {
+                        field.setAccessible(true);
+                        values.put(attribute.getName(), field.get(entity));
+                    } else if (member instanceof Method method) {
+                        method.setAccessible(true);
+                        values.put(attribute.getName(), method.invoke(entity));
+                    } else {
+                        throw new IllegalStateException(
+                                "Unsupported persistent property member for " + attribute.getName());
+                    }
+                } catch (IllegalAccessException | InvocationTargetException exception) {
+                    throw new IllegalStateException(
+                            "Cannot read projected property " + attribute.getName(), exception);
+                }
+            }
+            result.add(values);
+        }
+        return result;
     }
 
     public <T> Response get(Class<T> entityType, String id) {
